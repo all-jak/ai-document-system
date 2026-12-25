@@ -1,0 +1,34 @@
+# The one address people and other systems use. Caddy gets the certificate for it by itself
+# (for localhost, one that it signs on its own, so the browser asks once).
+
+(api) {
+	request_body {
+		# A little more than the API takes, whose answer says what the limit is.
+		max_size 1100MiB
+	}
+	reverse_proxy {$API_SERVER:api:8000}
+}
+
+{$SITE_ADDRESS:localhost} {
+	encode
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# For the web app.
+	handle_path /api/* {
+		import api
+	}
+
+	# For other systems, with a description to read and try out at /docs.
+	@described path /v1/* /docs /openapi.json
+	handle @described {
+		import api
+	}
+
+	handle {
+		reverse_proxy {$WEB_SERVER:web:3000}
+	}
+}

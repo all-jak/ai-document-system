@@ -1,0 +1,185 @@
+# The whole system on one server.
+#
+#   cp .env.example .env        and fill in the AI model, its key and a database password
+#   docker compose up --build --detach
+#   docker compose exec api docintel create-user you@example.com --name "Your Name" --role admin
+#
+# Then open https://localhost, or the address you have set as SITE_ADDRESS.
+#
+# To install a new version, run the second line again. The database is brought up to date
+# before the new containers start, and jobs that were running are started again.
+#
+# No container may take more memory than its limit. A file that needs too much of it stops
+# the worker that reads it, and not the database next to it.
+
+name: ai-doc-system
+
+x-backend: &backend
+  build: ./backend
+  image: ai-doc-system-backend
+  restart: unless-stopped
+  init: true
+  environment: &environment
+    DOCINTEL_ENVIRONMENT: production
+    DOCINTEL_DATABASE_URL: postgresql+psycopg://docintel:${POSTGRES_PASSWORD:?Set it in .env}@db:5432/docintel
+    DOCINTEL_REDIS_URL: redis://redis:6379/0
+    DOCINTEL_WEB_ORIGINS: '["https://${SITE_ADDRESS:-localhost}"]'
+    # Lets Celery put unfinished jobs back when a container is stopped.
+    REMAP_SIGTERM: SIGQUIT
+  volumes:
+    - files:/data/files
+    # Uploads pass through here, so it has to be a disk and not memory.
+    - /tmp
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 2g
+  networks: [default, data]
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+
+x-worker: &worker
+  <<: *backend
+  # Longer than the 30 seconds that Celery gives a running job to end.
+  stop_grace_period: 45s
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy:/config
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 512m
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    image: ai-doc-system-web
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
+  api:
+    <<: *backend
+    environment:
+      <<: *environment
+      # Only the proxy can reach this container, and it replaces what clients claim to be.
+      FORWARDED_ALLOW_IPS: "*"
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  # Each kind of work has its own workers. Reading pages takes nearly all of the processor
+  # time: give it one process for every two cores, on as many servers as there are.
+  pages:
+    <<: *worker
+    command: celery -A docintel.worker worker -Q pages -n pages@%h --concurrency ${PAGE_WORKERS:-2}
+    # Each process takes about 500 MB, and up to 1 GB for the largest pictures that are
+    # accepted. Raise this together with PAGE_WORKERS.
+    mem_limit: ${PAGE_MEMORY:-3g}
+  invoices:
+    <<: *worker
+    command: celery -A docintel.worker worker -Q control,extract -n invoices@%h --concurrency ${INVOICE_WORKERS:-4}
+    environment:
+      <<: *environment
+      # Only these workers ask the AI model, so nobody else gets the key.
+      DOCINTEL_AI_MODEL:
+      DOCINTEL_AI_API_KEY:
+      DOCINTEL_AI_BASE_URL:
+      DOCINTEL_AI_REQUESTS_AT_ONCE:
+    # The name under which they reach a model that runs on this server itself.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  search:
+    <<: *worker
+    command: celery -A docintel.worker worker -Q index -n search@%h --concurrency ${SEARCH_WORKERS:-1}
+
+  # Exactly one of these. It looks after jobs that were lost on the way.
+  scheduler:
+    <<: *backend
+    command: celery -A docintel.worker beat --schedule /tmp/schedule
+
+  migrate:
+    <<: *backend
+    command: docintel migrate
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: docintel
+      POSTGRES_DB: docintel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in .env}
+    shm_size: 256m
+    volumes: ["database:/var/lib/postgresql"]
+    networks: [data]
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "docintel", "--dbname", "docintel"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  # Holds nothing that can't be lost: which jobs are waiting is recorded in the database.
+  redis:
+    image: redis:8-alpine
+    command: redis-server --save "" --maxmemory-policy noeviction
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/data]
+    mem_limit: 512m
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+
+networks:
+  data:
+    # The database and the queue can't reach the internet, nor be reached from there.
+    internal: true
+
+volumes:
+  database:
+  files:
+  certificates:
+  caddy:
