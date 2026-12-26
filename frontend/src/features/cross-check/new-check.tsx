@@ -1,11 +1,13 @@
 "use client";
 
+import { useIsMutating } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { ProblemNote } from "@/components/problem-note";
 import { Slip } from "@/components/slip";
 import type { Document } from "@/lib/api/types";
 import { FilePicker } from "./file-picker";
+import { allFilesKey } from "./use-all-files";
 import { useCompare } from "./use-compare";
 
 const MISSING = {
@@ -13,21 +15,25 @@ const MISSING = {
   right: "Choose at least one file to compare with.",
 };
 
-/** The files on one side. At first that is the one somebody came from, which may arrive later. */
-function useSide(given: Document | undefined) {
+/** The file that somebody came from, if any. */
+export type Given = { file: Document | undefined; isComing: boolean };
+
+/** The files on one side. At first that is the given one, unless another is chosen before it comes. */
+function useSide({ file, isComing }: Given) {
   const [chosen, choose] = useState<Document[] | null>(null);
-  return [chosen ?? (given ? [given] : []), choose] as const;
+  return [chosen ?? (file ? [file] : []), choose, isComing && !chosen] as const;
 }
 
 /** A form that reads as a sentence: check these files against those. */
-export function NewCheck({ first, second }: Record<"first" | "second", Document | undefined>) {
-  const [left, setLeft] = useSide(first);
-  const [right, setRight] = useSide(second);
+export function NewCheck({ first, second }: Record<"first" | "second", Given>) {
+  const [left, setLeft, leftIsComing] = useSide(first);
+  const [right, setRight, rightIsComing] = useSide(second);
   const [tried, setTried] = useState(false);
   const checkBox = useRef<HTMLInputElement>(null);
   const againstBox = useRef<HTMLInputElement>(null);
 
   const compare = useCompare();
+  const isLooking = useIsMutating({ mutationKey: allFilesKey }) > 0;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -68,6 +74,7 @@ export function NewCheck({ first, second }: Record<"first" | "second", Document 
           look="solid"
           // The answer leads to another page, which takes a moment as well.
           busy={compare.isPending || compare.isSuccess}
+          disabled={isLooking || leftIsComing || rightIsComing}
           className="h-auto min-h-12 rounded-none px-8 text-md -outline-offset-4 focus-visible:outline-paper"
         >
           Compare

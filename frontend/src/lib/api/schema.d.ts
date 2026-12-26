@@ -203,7 +203,7 @@ export interface paths {
         put?: never;
         /**
          * Add an invoice by hand
-         * @description Creates an empty invoice for pages where none was found.
+         * @description Creates an empty invoice, for pages where none was found or beside one that was.
          */
         post: operations["add_record"];
         delete?: never;
@@ -799,10 +799,6 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Left */
-            left: components["schemas"]["Compared"][];
-            /** Right */
-            right: components["schemas"]["Compared"][];
             summary: components["schemas"]["Summary"];
             /**
              * Created At
@@ -819,18 +815,25 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Left */
-            left: components["schemas"]["Compared"][];
-            /** Right */
-            right: components["schemas"]["Compared"][];
             summary: components["schemas"]["Summary"];
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Left */
+            left: components["schemas"]["Compared"][];
+            /** Right */
+            right: components["schemas"]["Compared"][];
             /** Outdated */
             outdated: boolean;
+        };
+        /** Comparisons */
+        Comparisons: {
+            /** Items */
+            items: components["schemas"]["Comparison"][];
+            /** More */
+            more: boolean;
         };
         /**
          * Copies
@@ -1285,6 +1288,8 @@ export interface components {
             max_upload_mb: number;
             /** Max Files Per Upload */
             max_files_per_upload: number;
+            /** Max Files Per Comparison */
+            max_files_per_comparison: number;
             /** Extensions */
             extensions: string[];
             /** Currencies */
@@ -2566,7 +2571,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Comparison"][];
+                    "application/json": components["schemas"]["Comparisons"];
                 };
             };
             /** @description The request failed. */
@@ -2599,7 +2604,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Comparison"];
+                    "application/json": components["schemas"]["ComparisonDetail"];
                 };
             };
             /** @description The request failed. */

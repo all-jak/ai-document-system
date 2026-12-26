@@ -6,6 +6,7 @@ export type Me = Schemas["Me"];
 export type Role = Schemas["Role"];
 export type Document = Schemas["Document"];
 export type DocumentDetail = Schemas["DocumentDetail"];
+export type Documents = Schemas["Documents"];
 export type DocumentStatus = Schemas["DocumentStatus"];
 export type DocumentType = Schemas["DocumentType"];
 export type FileKind = Schemas["FileKind"];

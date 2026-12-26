@@ -1,11 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Blank, Loading } from "@/components/blank";
-import { Empty, Sheet, td, th } from "@/components/list";
+import { Empty, MoreButton, Sheet, td, th } from "@/components/list";
 import { ProblemNote } from "@/components/problem-note";
 import { comparisonsQuery } from "@/lib/api/queries";
 import type { Comparison } from "@/lib/api/types";
@@ -15,15 +15,16 @@ import { useRowLink } from "@/lib/use-row-link";
 
 /** What was compared before. Every report stays as it was at the time. */
 export function Earlier({ mayCompare }: { mayCompare: boolean }) {
-  const reports = useQuery(comparisonsQuery);
-  if (reports.isError && !reports.data) {
+  const reports = useInfiniteQuery(comparisonsQuery);
+  const listed = reports.data?.pages.flatMap(({ items }) => items);
+  if (reports.isError && !listed) {
     return <ProblemNote error={reports.error} onRetry={() => void reports.refetch()} />;
   }
   return (
     <Sheet>
-      {!reports.data ? (
+      {!listed ? (
         <Blanks />
-      ) : reports.data.length ? (
+      ) : listed.length ? (
         <table className="w-full table-fixed">
           <thead className="border-rule-strong border-b">
             <tr>
@@ -39,7 +40,7 @@ export function Earlier({ mayCompare }: { mayCompare: boolean }) {
             </tr>
           </thead>
           <tbody>
-            {reports.data.map((report) => (
+            {listed.map((report) => (
               <Row key={report.id} report={report} />
             ))}
           </tbody>
@@ -53,6 +54,7 @@ export function Earlier({ mayCompare }: { mayCompare: boolean }) {
           </p>
         </Empty>
       )}
+      <MoreButton query={reports} what="cross-checks" />
     </Sheet>
   );
 }

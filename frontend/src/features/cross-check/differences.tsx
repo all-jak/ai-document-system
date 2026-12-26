@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Hint } from "@/components/hint";
-import type { ComparedInvoice, Comparison, InvoiceDetail, Pair } from "@/lib/api/types";
+import type { ComparedInvoice, ComparisonDetail, InvoiceDetail, Pair } from "@/lib/api/types";
 import { cx } from "@/lib/cx";
 import { listing, place } from "@/lib/format";
 import {
@@ -36,7 +36,7 @@ export function Differences({
   chosen,
   onChoose,
 }: Choosing & {
-  report: Pick<Comparison, "left" | "right">;
+  report: Pick<ComparisonDetail, "left" | "right">;
   pair: Pair;
   /** Both invoices as they are today. */
   now: readonly [InvoiceDetail | undefined, InvoiceDetail | undefined];

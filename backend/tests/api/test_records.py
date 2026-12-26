@@ -1,6 +1,7 @@
 import csv
 import io
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from evaluation.synthetic import make_spec
@@ -271,12 +272,37 @@ class TestComparisons:
         }
         path = f"/v1/comparisons/{report['id']}"
         assert reviewer.get(path).json()["name"] == "March"
-        assert [one["id"] for one in reviewer.get("/v1/comparisons").json()] == [report["id"]]
         pairs = reviewer.get(f"{path}/pairs", params={"status": "left_only"}).json()
         assert [pair["left"]["invoice_number"] for pair in pairs["pairs"]] == [
             make_spec(2, "classic").number
         ]
         assert pairs["more"] is False
+
+    def test_the_list_is_short_whatever_was_compared(self, reviewer, report):
+        body = {side: [one["id"] for one in report[side]] for side in ("left", "right")}
+        second = reviewer.post("/v1/comparisons", json=body | {"name": "Again"}).json()
+        first_page = reviewer.get("/v1/comparisons", params={"limit": 1}).json()
+        assert [set(one) for one in first_page["items"]] == [
+            {"id", "name", "summary", "created_at"}
+        ]
+        assert (first_page["items"][0]["id"], first_page["more"]) == (second["id"], True)
+        last_page = reviewer.get("/v1/comparisons", params={"limit": 1, "offset": 1}).json()
+        assert ([one["id"] for one in last_page["items"]], last_page["more"]) == (
+            [report["id"]],
+            False,
+        )
+
+    def test_a_side_takes_thousands_of_files(self, reviewer):
+        most = reviewer.get("/v1/options").json()["max_files_per_comparison"]
+        assert most == 5000
+        files = [str(uuid4()) for _ in range(most + 1)]
+        answer = reviewer.post("/v1/comparisons", json={"left": files[1:], "right": files[1:]})
+        assert answer.json()["code"] == "same_document"
+        answer = reviewer.post("/v1/comparisons", json={"left": files, "right": files[:1]})
+        assert (answer.status_code, answer.json()["errors"]) == (
+            422,
+            [{"field": "left", "message": "Compare at most 5,000 files at once, not 5,001."}],
+        )
 
     def test_a_comparison_says_when_it_is_out_of_date(self, reviewer, report):
         path = f"/v1/comparisons/{report['id']}"

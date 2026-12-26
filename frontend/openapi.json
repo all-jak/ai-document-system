@@ -756,7 +756,7 @@
           "Documents"
         ],
         "summary": "Add an invoice by hand",
-        "description": "Creates an empty invoice for pages where none was found.",
+        "description": "Creates an empty invoice, for pages where none was found or beside one that was.",
         "operationId": "add_record",
         "security": [
           {
@@ -1791,7 +1791,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Comparison"
+                  "$ref": "#/components/schemas/ComparisonDetail"
                 }
               }
             }
@@ -1854,11 +1854,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Comparison"
-                  },
-                  "title": "Response List Comparisons"
+                  "$ref": "#/components/schemas/Comparisons"
                 }
               }
             }
@@ -2879,20 +2875,6 @@
             "type": "string",
             "title": "Name"
           },
-          "left": {
-            "items": {
-              "$ref": "#/components/schemas/Compared"
-            },
-            "type": "array",
-            "title": "Left"
-          },
-          "right": {
-            "items": {
-              "$ref": "#/components/schemas/Compared"
-            },
-            "type": "array",
-            "title": "Right"
-          },
           "summary": {
             "$ref": "#/components/schemas/Summary"
           },
@@ -2906,8 +2888,6 @@
         "required": [
           "id",
           "name",
-          "left",
-          "right",
           "summary",
           "created_at"
         ],
@@ -2924,6 +2904,14 @@
             "type": "string",
             "title": "Name"
           },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
           "left": {
             "items": {
               "$ref": "#/components/schemas/Compared"
@@ -2938,14 +2926,6 @@
             "type": "array",
             "title": "Right"
           },
-          "summary": {
-            "$ref": "#/components/schemas/Summary"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
           "outdated": {
             "type": "boolean",
             "title": "Outdated"
@@ -2955,13 +2935,34 @@
         "required": [
           "id",
           "name",
-          "left",
-          "right",
           "summary",
           "created_at",
+          "left",
+          "right",
           "outdated"
         ],
         "title": "ComparisonDetail"
+      },
+      "Comparisons": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Comparison"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "more"
+        ],
+        "title": "Comparisons"
       },
       "Copies": {
         "properties": {
@@ -4462,7 +4463,6 @@
               "format": "uuid"
             },
             "type": "array",
-            "maxItems": 100,
             "minItems": 1,
             "title": "Left"
           },
@@ -4472,7 +4472,6 @@
               "format": "uuid"
             },
             "type": "array",
-            "maxItems": 100,
             "minItems": 1,
             "title": "Right"
           }
@@ -4663,6 +4662,10 @@
             "type": "integer",
             "title": "Max Files Per Upload"
           },
+          "max_files_per_comparison": {
+            "type": "integer",
+            "title": "Max Files Per Comparison"
+          },
           "extensions": {
             "items": {
               "type": "string"
@@ -4682,6 +4685,7 @@
         "required": [
           "max_upload_mb",
           "max_files_per_upload",
+          "max_files_per_comparison",
           "extensions",
           "currencies"
         ],

@@ -93,6 +93,8 @@ class Options(Answer):
 
     max_upload_mb: int
     max_files_per_upload: int
+    max_files_per_comparison: int
+    """On each side."""
     extensions: list[str]
     currencies: list[str]
 
@@ -626,7 +628,7 @@ class Hits(Answer):
 
 # --- Comparisons -----------------------------------------------------------------
 
-Chosen = Annotated[list[UUID], Field(min_length=1, max_length=100)]
+Chosen = Annotated[list[UUID], Field(min_length=1)]
 
 
 class NewComparison(Asked):
@@ -656,27 +658,32 @@ class Summary(Answer):
 class Comparison(Answer):
     id: UUID
     name: str
-    left: list[Compared]
-    right: list[Compared]
     summary: Summary
     created_at: datetime
 
-    @classmethod
-    def of(cls, report: Reconciliation, **more: Any) -> Self:
-        return cls(
-            id=report.id,
-            name=report.name,
-            left=[Compared(**one) for one in report.left_documents],
-            right=[Compared(**one) for one in report.right_documents],
-            summary=Summary(**report.summary),
-            created_at=report.created_at,
-            **more,
-        )
+
+class Comparisons(Answer):
+    items: list[Comparison]
+    more: bool
 
 
 class ComparisonDetail(Comparison):
+    left: list[Compared]
+    right: list[Compared]
     outdated: bool
     """Whether something in these documents was corrected, read again or deleted since."""
+
+    @classmethod
+    def of(cls, report: Reconciliation, *, outdated: bool = False) -> Self:
+        return cls(
+            id=report.id,
+            name=report.name,
+            summary=Summary(**report.summary),
+            created_at=report.created_at,
+            left=[Compared(**one) for one in report.left_documents],
+            right=[Compared(**one) for one in report.right_documents],
+            outdated=outdated,
+        )
 
 
 class ComparedInvoice(Answer):

@@ -23,6 +23,7 @@ from docintel.db.types import JobStatus
 from docintel.domain.currency import CURRENCY_CODES
 from docintel.pipeline.files import SUPPORTED_EXTENSIONS
 from docintel.services import documents, library, overview
+from docintel.services.comparisons import MOST_FILES
 
 log = structlog.get_logger(__name__)
 
@@ -38,6 +39,7 @@ def get_options(person: Viewer, work: Work) -> schemas.Options:
     return schemas.Options(
         max_upload_mb=settings.max_upload_mb,
         max_files_per_upload=settings.max_files_per_upload,
+        max_files_per_comparison=MOST_FILES,
         extensions=list(SUPPORTED_EXTENSIONS),
         currencies=sorted(CURRENCY_CODES),
     )

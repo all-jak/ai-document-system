@@ -20,12 +20,12 @@ router = APIRouter(prefix="/v1/comparisons", tags=["Comparisons"])
 @router.post("", status_code=201, summary="Compare two sets of documents")
 def compare_documents(
     person: Reviewer, work: Work, wanted: schemas.NewComparison
-) -> schemas.Comparison:
+) -> schemas.ComparisonDetail:
     """For example invoices as PDF against a ledger in Excel, or two sets of PDFs."""
     report_id = comparisons.compare(
         work, wanted.name, wanted.left, wanted.right, user_id=person.user_id
     )
-    return schemas.Comparison.of(comparisons.get(work, report_id))
+    return schemas.ComparisonDetail.of(comparisons.get(work, report_id))
 
 
 @router.get("", summary="List comparisons")
@@ -34,9 +34,9 @@ def list_comparisons(
     work: Work,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[schemas.Comparison]:
+) -> schemas.Comparisons:
     """Newest first."""
-    return [schemas.Comparison.of(one) for one in comparisons.latest(work, limit, offset)]
+    return schemas.Comparisons.model_validate(comparisons.latest(work, limit, offset))
 
 
 @router.get("/{comparison_id}", summary="Get the summary of a comparison")

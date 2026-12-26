@@ -226,10 +226,18 @@ export const jobsQuery = (status: "failed" | "running" | "queued") =>
     getNextPageParam: (last) => last.next,
   });
 
-export const comparisonsQuery = queryOptions({
+export const comparisonsQuery = infiniteQueryOptions({
   queryKey: [...comparisonsKey, "list"],
-  queryFn: ({ signal }) =>
-    call(api.GET("/v1/comparisons", { params: { query: { limit: 100 } }, signal })),
+  queryFn: ({ pageParam, signal }) =>
+    call(
+      api.GET("/v1/comparisons", {
+        params: { query: { limit: LISTED, offset: pageParam } },
+        signal,
+      }),
+    ),
+  initialPageParam: 0,
+  getNextPageParam: (last, all) =>
+    last.more ? all.reduce((sum, page) => sum + page.items.length, 0) : null,
 });
 
 export const comparisonQuery = (id: string) =>

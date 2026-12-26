@@ -285,9 +285,12 @@ def test_reports_are_listed_newest_first_and_can_be_deleted(bench, tmp_path):
     ids = [
         comparisons.compare(bench.runtime, name, [invoices], [booked]) for name in ("One", "Two")
     ]
-    assert [report.name for report in comparisons.latest(bench.runtime)] == ["Two", "One"]
+    listed = comparisons.latest(bench.runtime)
+    assert ([report.name for report in listed.items], listed.more) == (["Two", "One"], False)
+    listed = comparisons.latest(bench.runtime, limit=1)
+    assert ([report.name for report in listed.items], listed.more) == (["Two"], True)
     comparisons.delete(bench.runtime, ids[0])
-    assert [report.name for report in comparisons.latest(bench.runtime)] == ["Two"]
+    assert [report.name for report in comparisons.latest(bench.runtime).items] == ["Two"]
     with pytest.raises(NotFound):
         comparisons.get(bench.runtime, ids[0])
 

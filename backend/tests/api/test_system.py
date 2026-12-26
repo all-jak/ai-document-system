@@ -65,6 +65,7 @@ def test_the_web_app_can_ask_for_the_limits_and_choices(reviewer):
     assert options == {
         "max_upload_mb": 250,
         "max_files_per_upload": 100,
+        "max_files_per_comparison": 5000,
         "extensions": [".pdf", ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".xlsx", ".xls", ".csv"],
     }
 

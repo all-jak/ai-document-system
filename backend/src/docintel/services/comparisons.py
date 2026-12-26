@@ -11,7 +11,7 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, and_, exists, func, insert, or_, select
 from sqlalchemy import delete as remove
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, aliased, defer
 
 from docintel.db.models import (
     Document,
@@ -36,12 +36,15 @@ from docintel.domain.validation import plain_amount
 from docintel.runtime import Runtime
 from docintel.services.checks import DUPLICATES
 from docintel.services.errors import Conflict, Invalid, NotFound
+from docintel.services.library import Part
 from docintel.services.tabular import Cell, csv_lines
 
 type Side = Literal["left", "right"]
 
+MOST_FILES = 5_000
+"""Per side, like the next one."""
 MOST_ENTRIES = 25_000
-"""Per side. A comparison of this size takes about ten seconds."""
+"""A comparison of this size takes about ten seconds."""
 LONGEST_NAME = 200
 LONGEST_FILENAME = 80
 ROWS_AT_ONCE = 1000
@@ -81,6 +84,10 @@ def compare(
     user_id: UUID | None = None,
 ) -> UUID:
     """Pair the invoices of both sides, note every difference, and keep the result."""
+    for side, ids in (("left", left), ("right", right)):
+        if len(ids) > MOST_FILES:
+            message = f"Compare at most {MOST_FILES:,} files at once, not {len(ids):,}."
+            raise Invalid("too_many_files", message, side)
     if set(left) & set(right):
         raise Invalid("same_document", "A document can't be compared with itself.", "right")
     with runtime.database.session() as session, session.begin():
@@ -145,10 +152,16 @@ def is_outdated(runtime: Runtime, report_id: UUID) -> bool:
         return bool(session.scalar(select(changed)))
 
 
-def latest(runtime: Runtime, limit: int = 50, offset: int = 0) -> list[Reconciliation]:
+def latest(runtime: Runtime, limit: int = 50, offset: int = 0) -> Part[Reconciliation]:
+    """Without the files that were compared, which can be thousands each time."""
+    files = (Reconciliation.left_documents, Reconciliation.right_documents)
+    newest = (
+        select(Reconciliation)
+        .options(*(defer(side, raiseload=True) for side in files))
+        .order_by(Reconciliation.id.desc())
+    )
     with runtime.database.session() as session:
-        newest = select(Reconciliation).order_by(Reconciliation.id.desc())
-        return list(session.scalars(newest.limit(limit).offset(offset)))
+        return Part.of(session.scalars(newest.limit(limit + 1).offset(offset)).all(), limit)
 
 
 def pairs(
@@ -323,7 +336,7 @@ def _called(listed: list[dict[str, Any]]) -> str:
     first = listed[0]["filename"]
     if len(first) > LONGEST_FILENAME:
         first = first[: LONGEST_FILENAME - 1] + "…"
-    return f"{first} and {len(listed) - 1} more" if len(listed) > 1 else first
+    return f"{first} and {len(listed) - 1:,} more" if len(listed) > 1 else first
 
 
 def _net(subtotal: Decimal | None, discount: str | None, shipping: str | None) -> Decimal | None:

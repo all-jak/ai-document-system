@@ -4,14 +4,14 @@ import { Check } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Blank, Loading } from "@/components/blank";
-import type { ComparedInvoice, Comparison, Pair } from "@/lib/api/types";
+import type { ComparedInvoice, ComparisonDetail, Pair } from "@/lib/api/types";
 import { cx } from "@/lib/cx";
 import { place } from "@/lib/format";
 import { useRowLink } from "@/lib/use-row-link";
 import { gapOf, labelFor, type Parts, type Shown, saidBy, sideName, written } from "./compared";
 import { Gap, Line, Marked, SideBySide, underAmount } from "./side-by-side";
 
-type Report = Pick<Comparison, "id" | "left" | "right">;
+type Report = Pick<ComparisonDetail, "id" | "left" | "right">;
 
 const LABEL = "Invoices side by side";
 

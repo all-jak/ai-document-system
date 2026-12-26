@@ -30,6 +30,18 @@ test("a PDF is compared with a workbook, down to the originals", async ({ page }
   await expect(ledger.getByRole("rowheader", { name: "6", exact: true })).toBeInViewport();
 });
 
+test("all files with a word in their name are chosen at once, by keyboard", async ({ page }) => {
+  await page.goto("/cross-check");
+  await page.getByRole("combobox", { name: "Check" }).fill("invoice");
+  const all = page.getByRole("option", { name: "Choose all files with “invoice” in the name" });
+  await expect(all).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  for (const file of ["invoice-batch.pdf", "scanned-invoice.pdf", "gst-invoice.png"]) {
+    await expect(page.getByRole("button", { name: `Take out ${file}` })).toBeVisible();
+  }
+});
+
 test("two PDFs are compared", async ({ page }) => {
   await page.goto("/cross-check");
   for (const [side, file] of [

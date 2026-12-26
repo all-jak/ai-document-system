@@ -3,7 +3,7 @@ import { labelOf } from "@/features/review/boxes";
 import { EMPTY } from "@/features/review/draft";
 import { evidenceOf, LABELS, lineOf } from "@/features/review/look";
 import type {
-  Comparison,
+  ComparisonDetail,
   Difference,
   FieldName,
   InvoiceDetail,
@@ -15,8 +15,8 @@ import { amount, count, day, listing, number } from "@/lib/format";
 
 /** What a comparison found, in the words and places of the invoices. */
 
-export type Files = Comparison["left"];
-export type Summary = Comparison["summary"];
+export type Files = ComparisonDetail["left"];
+export type Summary = ComparisonDetail["summary"];
 type Counts = Pick<Summary, PairStatus>;
 
 /** The values that every pair is compared by, in the order they are looked at. */
@@ -34,7 +34,8 @@ export const COMPARED = [
 export function sideName(files: Files): string {
   const [first] = files;
   if (!first) return "No file";
-  return files.length > 1 ? `${first.filename} and ${files.length - 1} more` : first.filename;
+  const others = files.length - 1;
+  return others ? `${first.filename} and ${number(others)} more` : first.filename;
 }
 
 export type Shown = PairStatus | "all";

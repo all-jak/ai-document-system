@@ -5,11 +5,12 @@ import { useRights } from "@/features/session/me";
 import { documentQuery } from "@/lib/api/queries";
 import { useQueryState } from "@/lib/use-query-state";
 import { Earlier } from "./earlier";
-import { NewCheck } from "./new-check";
+import { type Given, NewCheck } from "./new-check";
 
 /** The file that somebody came from, which is asked for by its id. */
-function useFile(id: string | null) {
-  return useQuery({ ...documentQuery(id ?? ""), enabled: id !== null }).data;
+function useFile(id: string | null): Given {
+  const { data, isLoading } = useQuery({ ...documentQuery(id ?? ""), enabled: id !== null });
+  return { file: data, isComing: isLoading };
 }
 
 /** Two sets of files against each other, such as invoices and the ledger. */
