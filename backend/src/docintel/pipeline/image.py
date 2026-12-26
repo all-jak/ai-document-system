@@ -21,6 +21,9 @@ LOW_RESOLUTION_SIDE = 700
 BLANK_CONTRAST = 0.06
 LOW_CONTRAST = 0.35
 BLURRY = 0.55
+FULL_OF_PRINT = 0.1
+"""How much of a page has something on it if there is more than a signature or a fold. An invoice
+with a single item covers 0.12, however blurred it is."""
 MAX_SKEW = 5.0
 WHITE = (255, 255, 255)
 
@@ -163,6 +166,19 @@ def assess(image: np.ndarray) -> Quality:
     """Measure contrast, sharpness and tilt, and name anything that will hurt OCR."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     return _assess(gray, _ink(gray))
+
+
+def is_full_of_print(image: np.ndarray) -> bool:
+    """Whether there is much on a page, no matter if it can be read.
+
+    The edges don't count: they show holes, staples and shadows on empty pages as well.
+    """
+    ink = cv2.GaussianBlur(_ink(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)), (0, 0), 1.5)
+    height, width = ink.shape
+    middle = ink[height // 10 : height - height // 10, width // 10 : width - width // 10]
+    marks = (middle > BLANK_CONTRAST * 255).astype(np.float32)
+    places = cv2.resize(marks, (20, 28), interpolation=cv2.INTER_AREA)
+    return float((places > 0.01).mean()) >= FULL_OF_PRINT
 
 
 def straighten(image: np.ndarray, turn: int, skew: float) -> np.ndarray:

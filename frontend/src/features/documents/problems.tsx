@@ -21,7 +21,14 @@ import { useDocumentWork } from "./use-document-work";
 const signOf = ({ code, severity }: Issue) => (code === "poor_scan" ? "warning" : severity);
 
 /** What is wrong with the file as a whole, and what can be done about it. */
-export function Problems({ document, onPages }: { document: DocumentDetail; onPages: () => void }) {
+export function Problems({
+  document,
+  onPages,
+}: {
+  document: DocumentDetail;
+  /** Shows the pages, from this one on. */
+  onPages: (first: number) => void;
+}) {
   const { review: may } = useRights();
   const { again, accept, typeIn, decideCopies } = useDocumentWork(document);
   const finished = !isUnfinished(document.status);
@@ -59,24 +66,40 @@ export function Problems({ document, onPages }: { document: DocumentDetail; onPa
     </Button>
   );
 
+  function helpWith({ code, actual }: Issue): ReactNode {
+    switch (code) {
+      case "no_invoice_found":
+        return document.page_count === 1 || document.kind === "csv" ? (
+          <Button size="small" busy={typeIn.isPending} onClick={() => typeIn.mutate(1)}>
+            Type one in
+          </Button>
+        ) : (
+          <Button size="small" onClick={() => onPages(1)}>
+            Look at the {INSIDE[document.kind].toLowerCase()}
+          </Button>
+        );
+      case "illegible_pages": {
+        // They would be read in the same way again. The numbers are given in words: 2, 5–7 and 9.
+        const first = Number.parseInt(actual ?? "", 10) || 1;
+        return (
+          <Button size="small" onClick={() => onPages(first)}>
+            Look at the {actual === `${first}` ? "page" : "pages"}
+          </Button>
+        );
+      }
+      case "read_later":
+        // Everything was read by now, only later than somebody worked on it.
+        return null;
+      default:
+        return tryAgain;
+    }
+  }
+
   function wayOut(issue: Issue): ReactNode {
     if (!editable || issue.severity === "info") return null;
     return (
       <>
-        {issue.code === "no_invoice_found" ? (
-          document.page_count === 1 || document.kind === "csv" ? (
-            <Button size="small" busy={typeIn.isPending} onClick={() => typeIn.mutate(1)}>
-              Type one in
-            </Button>
-          ) : (
-            <Button size="small" onClick={onPages}>
-              Look at the {INSIDE[document.kind].toLowerCase()}
-            </Button>
-          )
-        ) : (
-          // Everything was read by now, only later than somebody worked on it.
-          issue.code !== "read_later" && tryAgain
-        )}
+        {helpWith(issue)}
         <Button
           size="small"
           busy={accept.isPending && accept.variables === issue.id}

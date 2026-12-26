@@ -24,7 +24,7 @@ from docintel.pipeline.layout import Box
 CONTRAST = 24
 """Of the 255 steps between black and white. A grey that differs less from its paper is hard to
 notice, and harder to read."""
-_MOST_PIXELS = 4_000_000
+MOST_PIXELS = 4_000_000
 """Eight times a usual page at 72 dpi, at which most texts can be told from none."""
 _CLOSER = 3
 _MOST_LAYERS = 8
@@ -61,7 +61,7 @@ class Drawing:
             for text in page.get_objects(filter=[raw.FPDF_PAGEOBJ_TEXT])
         }
         width, height = page.get_size()
-        self._scale = min(1.0, sqrt(_MOST_PIXELS / (width * height)))
+        self._scale = min(1.0, sqrt(MOST_PIXELS / (width * height)))
         pieces = list(pieces)
         # A text that is printed twice to look bold is read only once. The other one belongs to
         # no piece, and has to be there whenever its twin is looked for.

@@ -71,6 +71,12 @@ def cover(words: Sequence[Word]) -> Box:
     )
 
 
+def around(places: Sequence[Box]) -> Box:
+    """The smallest box around all the others."""
+    lefts, tops, rights, bottoms = zip(*places, strict=True)
+    return min(lefts), min(tops), max(rights), max(bottoms)
+
+
 def text_of(words: Iterable[Word]) -> str:
     return " ".join(word.text for word in words)
 
@@ -276,7 +282,7 @@ class Page:
 
     def rows(self) -> list[Row]:
         if self._rows is None:
-            self._rows = [self._row(words) for words in self._lines()]
+            self._rows = [self._row(words) for words in self.lines()]
         return self._rows
 
     @property
@@ -315,7 +321,8 @@ class Page:
             digit=data.get("digit"),
         )
 
-    def _lines(self) -> list[list[Word]]:
+    def lines(self) -> list[list[Word]]:
+        """The words of each line, from top to bottom, and last what is printed across others."""
         if any(word.line is not None for word in self.words):
             numbered: dict[int, list[Word]] = {}
             for word in self.words:

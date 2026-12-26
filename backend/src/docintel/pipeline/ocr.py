@@ -14,7 +14,7 @@ from rapidocr import RapidOCR
 from rapidocr.ch_ppocr_rec.typings import WordInfo
 from rapidocr.main import RapidOCRError
 
-from docintel.pipeline.image import prepare
+from docintel.pipeline.image import is_full_of_print, prepare
 from docintel.pipeline.layout import Page, PageSource, Word
 from docintel.pipeline.lines import group_lines
 from docintel.pipeline.scanned import ScannedLine, ScannedWord, typeface_of, words_in
@@ -31,6 +31,8 @@ CLEAR_VOTE = 0.6
 MAKES_SENSE = 0.85
 """Below this certainty a page is read the other way round as well. Every upright page of the
 development photos and receipts was above 0.94, one that was upside down at 0.66."""
+FEW_LETTERS = 12
+"""If there is much on a page, but fewer letters than this make sense, it is illegible."""
 MAX_UPENDED = 0.34
 """Boxes narrower than this share of their height are text running up the margin."""
 MIN_SCORE = 0.5
@@ -64,16 +66,20 @@ def read_image(image: np.ndarray, number: int, threads: int = 2) -> Page:
     """Clean up one page image and read it.
 
     The page comes back upright: ``turn`` and ``skew`` record the rotation that
-    was applied, and word positions refer to the rotated page.
+    was applied, and word positions refer to the rotated page. Something may be on it that
+    can't be read. That makes it ``illegible`` rather than ``blank``.
     """
     height, width = image.shape[:2]
     prepared = prepare(image)
-    blank = "blank" in prepared.quality.warnings
-    found = None if blank else _recognise(prepared.image, threads)
+    warnings = prepared.quality.warnings
+    found = None if "blank" in warnings else _recognise(prepared.image, threads)
+    if _has_few_letters(found) and "blank" not in warnings:
+        if is_full_of_print(prepared.image):
+            warnings = (*warnings, "illegible")
+        elif found is None or not _has_letters(found[1]):
+            found, warnings = None, ("blank",)
     if found is None:
-        return Page(
-            number, width, height, PageSource.OCR, [], warnings=("blank",), ocr_confidence=0
-        )
+        return Page(number, width, height, PageSource.OCR, [], warnings=warnings, ocr_confidence=0)
     quads, readings, turn = found
     if turn:
         quads = _turn(quads, turn)
@@ -99,7 +105,7 @@ def read_image(image: np.ndarray, number: int, threads: int = 2) -> Page:
             for word in words
         ],
         ocr_confidence=round(_certainty(readings), 4),
-        warnings=prepared.quality.warnings,
+        warnings=warnings,
         turn=turn,
         skew=prepared.skew,
         digit=round(typeface.digit, 4),
@@ -107,6 +113,16 @@ def read_image(image: np.ndarray, number: int, threads: int = 2) -> Page:
 
 
 type Lines = tuple[np.ndarray, list[ScannedLine], int]
+
+
+def _has_few_letters(found: Lines | None) -> bool:
+    clear = [one.text for one in found[1] if one.certainty >= MAKES_SENSE] if found else []
+    return sum(map(len, clear)) < FEW_LETTERS
+
+
+def _has_letters(readings: Sequence[ScannedLine]) -> bool:
+    """Whether there is more than dots. Punched holes are taken for them."""
+    return any(char.isalnum() for reading in readings for char in reading.text)
 
 
 def _recognise(image: np.ndarray, threads: int) -> Lines | None:

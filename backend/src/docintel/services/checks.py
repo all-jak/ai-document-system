@@ -316,14 +316,20 @@ def _check_as_a_whole(session: Session, document: Document, *, has_records: bool
         *_unreadable_pages(session, document),
         *_failed_extraction(session, document),
         *_read_later(session, document),
+        *_illegible_pages(session, document),
         *_poor_scans(session, document),
     ]
     if not has_records and not any(issue.severity is Severity.ERROR for issue in issues):
+        text = select(DocumentPage.number).where(
+            DocumentPage.document_id == document.id, DocumentPage.text != ""
+        )
+        can_be_searched = session.scalar(text.limit(1)) is not None
         issues.append(
             Issue(
                 code="no_invoice_found",
                 severity=Severity.WARNING,
-                message="No invoice was found in this document. Its text can still be searched.",
+                message="No invoice was found in this document."
+                f"{' Its text can still be searched.' if can_be_searched else ''}",
             )
         )
     session.add_all(_row(issue, document.id, None) for issue in issues)
@@ -472,6 +478,33 @@ def _read_later(session: Session, document: Document) -> list[Issue]:
     ]
 
 
+def _illegible_pages(session: Session, document: Document) -> list[Issue]:
+    query = select(DocumentPage.number).where(
+        DocumentPage.document_id == document.id, DocumentPage.warnings.contains(["illegible"])
+    )
+    numbers = session.scalars(query.order_by(DocumentPage.number)).all()
+    if not numbers:
+        return []
+    if len(numbers) == 1:
+        message = (
+            f"Page {numbers[0]} has something on it, but no text could be made out. "
+            "Look at the page. If there is an invoice on it, upload a better scan."
+        )
+    else:
+        message = (
+            f"Pages {in_words(numbers)} have something on them, but no text could be made out. "
+            "Look at the pages. If there is an invoice on them, upload a better scan."
+        )
+    return [
+        Issue(
+            code="illegible_pages",
+            severity=Severity.WARNING,
+            message=message,
+            actual=in_words(numbers),
+        )
+    ]
+
+
 def _poor_scans(session: Session, document: Document) -> list[Issue]:
     query = select(DocumentPage.number, DocumentPage.ocr_confidence, DocumentPage.warnings).where(
         DocumentPage.document_id == document.id, DocumentPage.ocr_confidence.is_not(None)
@@ -479,7 +512,7 @@ def _poor_scans(session: Session, document: Document) -> list[Issue]:
     numbers = [
         number
         for number, confidence, warnings in session.execute(query.order_by(DocumentPage.number))
-        if is_hard_to_read(confidence, warnings)
+        if is_hard_to_read(confidence, warnings) and "illegible" not in warnings
     ]
     if not numbers:
         return []

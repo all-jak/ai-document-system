@@ -153,6 +153,25 @@ def test_pages_that_were_hard_to_read_are_named(bench):
     )
 
 
+def test_pages_on_which_nothing_could_be_made_out_need_a_person(bench):
+    document_id = bench.process("march.pdf", invoice_pdf(3, 4, 5))
+    with bench.runtime.database.session() as session, session.begin():
+        document = session.get_one(Document, document_id)
+        for page in bench.pages(document_id):
+            page.ocr_confidence = 0.99 if page.number == 2 else 0.4
+            page.warnings = [] if page.number == 2 else ["blurry", "illegible"]
+            session.merge(page)
+        checks.check_document(session, document)
+        checks.settle(session, document)
+    [issue] = bench.issues(document_id)
+    assert (issue.code, issue.severity) == ("illegible_pages", Severity.WARNING)
+    assert issue.message == (
+        "Pages 1 and 3 have something on them, but no text could be made out. "
+        "Look at the pages. If there is an invoice on them, upload a better scan."
+    )
+    assert bench.document(document_id).status is DocumentStatus.NEEDS_REVIEW
+
+
 @pytest.mark.ocr
 def test_the_ai_model_sees_scanned_pages_as_pictures_too(bench):
     specs = [make_spec(seed, "classic") for seed in (1, 2)]
@@ -181,6 +200,8 @@ def test_an_empty_page_ends_like_any_other_document(bench):
     document_id = bench.process("blank.pdf", text_pdf([]))
     document = bench.document(document_id)
     assert document.status is DocumentStatus.NEEDS_REVIEW
+    [issue] = bench.issues(document_id)
+    assert issue.message == "No invoice was found in this document."
     assert document.started_at <= document.finished_at <= document.indexed_at
 
 

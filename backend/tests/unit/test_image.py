@@ -1,5 +1,6 @@
 import io
 
+import cv2
 import numpy as np
 import pypdfium2 as pdfium
 import pytest
@@ -7,7 +8,14 @@ from evaluation.synthetic import degrade, make_spec, render
 from PIL import Image
 
 from docintel.pipeline.errors import DocumentError
-from docintel.pipeline.image import assess, count_frames, load_frame, prepare, straighten
+from docintel.pipeline.image import (
+    assess,
+    count_frames,
+    is_full_of_print,
+    load_frame,
+    prepare,
+    straighten,
+)
 from tests.support.files import text_pdf
 
 
@@ -53,6 +61,27 @@ def test_a_page_with_a_few_words_is_not_blank(lines, scanned):
 def test_an_empty_sheet_is_blank_whatever_the_scanner_adds():
     assert assess(as_array(sheet())).warnings == ("blank",)
     assert assess(as_array(degrade(sheet(), seed=1))).warnings == ("blank",)
+
+
+@pytest.mark.parametrize("sigma", [0, 5, 12])
+def test_a_page_is_full_of_print_even_when_nobody_can_read_it(clean, sigma):
+    page = as_array(clean)
+    assert is_full_of_print(cv2.GaussianBlur(page, (0, 0), sigma) if sigma else page)
+
+
+def back_of_a_page(height=1700, width=1200):
+    """Empty, but for two punched holes, the shadow of the scanner, a staple and a fold."""
+    page = np.full((height, width, 3), 250, np.uint8)
+    for y in (height // 2 - 236, height // 2 + 236):
+        cv2.circle(page, (70, y), 18, (40, 40, 40), -1)
+    page[:, :25] = page[-30:] = 25
+    cv2.line(page, (60, 60), (110, 40), (60, 60, 60), 4)
+    cv2.line(page, (0, height // 3), (width, height // 3 + 4), (225, 225, 225), 3)
+    return page
+
+
+def test_the_back_of_a_page_is_not_full_of_print():
+    assert not is_full_of_print(back_of_a_page())
 
 
 def test_a_tiny_image_is_reported_as_low_resolution(clean):

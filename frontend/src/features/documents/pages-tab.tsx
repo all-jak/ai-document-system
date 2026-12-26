@@ -27,10 +27,26 @@ import { columnsIn, drawMarks, heightOf, MARK, pageAt, placeOf } from "./page-ma
 import { READING_MS } from "./reading";
 import { useDocumentWork } from "./use-document-work";
 
+/** Where somebody was sent by a button. It is a new object every time, also for the same page. */
+export type SentTo = { page: number };
+
 /** The pages of a file as they are, with a map that shows which ones went wrong. */
-export function PagesTab({ document }: { document: DocumentDetail }) {
+export function PagesTab({
+  document,
+  sentTo,
+}: {
+  document: DocumentDetail;
+  sentTo: SentTo | null;
+}) {
   const [params, setParams] = useQueryState();
-  const [wanted, setWanted] = useState(() => Math.max(1, Math.trunc(Number(params.get("page")))));
+  const [wanted, setWanted] = useState(
+    () => sentTo?.page ?? Math.max(1, Math.trunc(Number(params.get("page")))),
+  );
+  const [arrived, setArrived] = useState(sentTo);
+  if (sentTo !== arrived) {
+    setArrived(sentTo);
+    if (sentTo) setWanted(sentTo.page);
+  }
   const settled = useDebounced(wanted, 300);
   const unfinished = isUnfinished(document.status);
   const pages = useQuery({
@@ -290,9 +306,7 @@ function OnPage({
   });
   const items = invoices.data?.items ?? [];
   const { title, word } = HERE[document.kind];
-  /** Only one invoice can begin on a page. One from the page before may end on it, though. */
-  const isTaken = !isWorkbook(document.kind) && items.some((one) => one.first_page === first);
-  const typeOneIn = may && !unfinished && !isTaken && (
+  const typeOneIn = may && !unfinished && (
     <Button busy={typeIn.isPending} onClick={() => typeIn.mutate(first)} className="self-start">
       {items.length ? "Type in another one" : "Type one in"}
     </Button>

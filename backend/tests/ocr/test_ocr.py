@@ -1,14 +1,20 @@
 import io
 
+import cv2
 import numpy as np
 import pypdfium2 as pdfium
 import pytest
 from evaluation.synthetic import degrade, make_spec, render
+from PIL import Image, ImageDraw
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
+from docintel.pipeline.files import FileKind
 from docintel.pipeline.layout import PageSource
 from docintel.pipeline.ocr import read_image
+from docintel.pipeline.reader import open_source
 from tests.support.files import text_pdf
+from tests.unit.test_image import back_of_a_page
 
 pytestmark = pytest.mark.ocr
 SPEC = make_spec(11, "classic", lines=3)
@@ -84,13 +90,74 @@ def test_a_single_line_on_a_page_is_read():
     assert not page.is_hard_to_read
 
 
+MAIL = [
+    "From: Oakline Paper, accounts department",
+    "To: whoever pays the invoices",
+    "Subject: Your invoice, please find it below",
+    "Dear customer, thank you for your order. Please pay within the next thirty days.",
+]
+
+
+def test_an_invoice_pasted_into_a_letter_is_read_with_the_letter(clean, tmp_path):
+    canvas = Canvas(str(tmp_path / "mail.pdf"), pagesize=(595, 842))
+    for number, line in enumerate(MAIL):
+        canvas.drawString(40, 810 - 14 * number, line)
+    canvas.drawImage(ImageReader(clean), 60, 30, 495, 700)
+    canvas.drawString(40, 15, "Sent from the accounts department")
+    canvas.save()
+    with open_source(tmp_path / "mail.pdf", FileKind.PDF) as source:
+        page = source.read(1)
+    rows = [row.text for row in page.rows()]
+    assert rows[:4] == MAIL
+    assert rows[-1] == "Sent from the accounts department"
+    for text in expected_words():
+        assert text in page.text
+    assert page.is_scanned
+    title = next(word for word in page.words if word.text == "INVOICE")
+    assert 100 / 842 < title.y0 < 250 / 842
+
+
+def test_a_small_name_that_is_only_on_the_logo_is_read(tmp_path):
+    logo = Image.new("RGB", (900, 200), "white")
+    ImageDraw.Draw(logo).text((60, 60), "OAKLINE PAPER LTD, 12 HIGH STREET", fill="black")
+    canvas = Canvas(str(tmp_path / "logo.pdf"), pagesize=(595, 842))
+    canvas.drawImage(ImageReader(logo), 30, 680, 535, 120)
+    for number in range(20):
+        canvas.drawString(60, 600 - 20 * number, "Fountain pens, blue, box of twelve 48.00")
+    canvas.save()
+    with open_source(tmp_path / "logo.pdf", FileKind.PDF) as source:
+        page = source.read(1)
+    assert page.rows()[0].text.startswith("OAKLINE PAPER LTD")
+    assert page.source is PageSource.TEXT
+
+
 def test_a_page_on_which_nothing_can_be_made_out_is_not_called_blank(clean, monkeypatch):
     """Somebody should look at it, because something is there."""
     monkeypatch.setattr("docintel.pipeline.ocr.MIN_SCORE", 1.1)
     page = read_image(as_array(clean), number=1)
     assert page.words == []
     assert "blank" not in page.warnings
+    assert "illegible" in page.warnings
     assert page.is_hard_to_read
+
+
+@pytest.mark.parametrize("sigma", [5, 12])
+def test_a_page_that_is_too_blurred_to_read_is_called_illegible(clean, sigma):
+    page = read_image(cv2.GaussianBlur(as_array(clean), (0, 0), sigma), number=1)
+    assert "illegible" in page.warnings
+    assert "blank" not in page.warnings
+
+
+def test_a_page_of_which_most_can_be_read_is_not_illegible(clean):
+    page = read_image(as_array(degrade(clean, seed=2, level="poor")), number=1)
+    assert "illegible" not in page.warnings
+
+
+def test_the_empty_back_of_a_page_is_blank_with_its_holes_and_shadows():
+    page = read_image(back_of_a_page(), number=1)
+    assert page.words == []
+    assert "blank" in page.warnings
+    assert not page.is_hard_to_read
 
 
 def test_a_blank_page_yields_no_words():

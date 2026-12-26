@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
+from hashlib import sha256
 from pathlib import Path
 from typing import Protocol
 
@@ -15,7 +16,7 @@ import cv2
 import numpy as np
 import pypdfium2 as pdfium
 
-from docintel.pipeline import pdf
+from docintel.pipeline import pdf, pictures
 from docintel.pipeline.files import FileKind, check_archive
 from docintel.pipeline.image import WORKING_SIDE, count_frames, load_frame
 from docintel.pipeline.layout import Page
@@ -71,16 +72,25 @@ class PdfSource(_Pages):
     def __init__(self, document: pdfium.PdfDocument, ocr_threads: int) -> None:
         self._document = document
         self._threads = ocr_threads
+        self._letterheads: dict[bytes, Page] = {}
+        """What was read on pictures so far. Many are on every page."""
         self.page_count = len(document)
         self.sheets = {}
 
     def read(self, number: int) -> Page:
         self._check(number)
         page = pdf.read_text_layer(self._document, number)
-        if page is not None:
-            return page
-        image = pdf.render(self._document, number, OCR_DPI, OCR_MAX_SIDE)
-        return _read_image(image, number, self._threads)
+        if page is None:
+            image = pdf.render(self._document, number, OCR_DPI, OCR_MAX_SIDE)
+            return _read_image(image, number, self._threads)
+        found = pdf.read_pictures(self._document, number, OCR_DPI, OCR_MAX_SIDE)
+        return pictures.add(page, [(place, self._read_picture(image)) for place, image in found])
+
+    def _read_picture(self, image: np.ndarray) -> Page:
+        key = sha256(repr(image.shape).encode() + image.tobytes()).digest()
+        if key not in self._letterheads:
+            self._letterheads[key] = _read_image(image, 1, self._threads)
+        return self._letterheads[key]
 
     def image(self, number: int, max_side: int | None = None) -> np.ndarray:
         self._check(number)

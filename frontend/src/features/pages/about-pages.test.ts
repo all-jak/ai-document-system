@@ -36,6 +36,13 @@ describe("pages in words", () => {
     );
   });
 
+  it("tells a page that can't be read from an empty one", () => {
+    const page = aPage({ source: "ocr", ocr_confidence: 0.4, hard_to_read: true });
+    expect(aboutPage({ ...page, warnings: ["blurry", "illegible"] })).toBe(
+      "Scanned, but no text could be made out",
+    );
+  });
+
   it("says what made it hard to read", () => {
     const hard = (...warnings: string[]) =>
       aboutPage(aPage({ source: "ocr", ocr_confidence: 0.7, hard_to_read: true, warnings }));

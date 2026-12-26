@@ -13,8 +13,9 @@ import numpy as np
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
+from docintel.pipeline import pictures
 from docintel.pipeline.errors import DocumentError
-from docintel.pipeline.layout import Box, Page, PageSource, Word
+from docintel.pipeline.layout import Box, Page, PageSource, Word, around
 from docintel.pipeline.visible import Drawing, Piece, address_of
 
 _LOCK = threading.RLock()
@@ -122,6 +123,20 @@ def read_text_layer(document: pdfium.PdfDocument, number: int) -> Page | None:
         page.close()
 
 
+def read_pictures(
+    document: pdfium.PdfDocument, number: int, dpi: int = 200, max_side: int = 2400
+) -> list[tuple[Box, np.ndarray]]:
+    """The pictures that can be seen on a page, without the page's own text, and their places."""
+    page = _load_as_shown(document, number)
+    try:
+        places = pictures.find(page)
+        return [(place, pictures.draw(page, place, dpi, max_side)) for place in places]
+    except pdfium.PdfiumError as error:
+        raise DocumentError("corrupt_page", f"Page {number} is damaged.") from error
+    finally:
+        page.close()
+
+
 def _load_as_shown(document: pdfium.PdfDocument, number: int) -> pdfium.PdfPage:
     """A page whose text has all that was typed into a form or written on it later."""
     page = _load(document, number)
@@ -166,18 +181,11 @@ def _words(pieces: Iterable[Piece]) -> list[Word]:
     return [
         Word(
             "".join(letter for part in parts for letter in part.letters),
-            *_around([part.place for part in parts]),
+            *(around([part.place for part in parts]) if len(parts) > 1 else parts[0].place),
             slanted=parts[0].slanted,
         )
         for parts in words
     ]
-
-
-def _around(places: Sequence[Box]) -> Box:
-    if len(places) == 1:
-        return places[0]
-    lefts, tops, rights, bottoms = zip(*places, strict=True)
-    return min(lefts), min(tops), max(rights), max(bottoms)
 
 
 def _pieces(page: pdfium.PdfPage, width: float, height: float) -> list[Piece]:

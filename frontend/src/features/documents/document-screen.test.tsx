@@ -178,6 +178,39 @@ describe("a problem with the file as a whole", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
+  it("leads to a page on which nothing could be made out, as often as somebody asks", async () => {
+    const message = "Page 2 has something on it, but no text could be made out. Look at the page.";
+    const { user } = open({
+      issues: [{ ...issue, code: "illegible_pages", severity: "warning", message, actual: "2" }],
+    });
+    await screen.findByText(message);
+    // It would be read in the same way again.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    const look = screen.getByRole("button", { name: "Look at the page" });
+    await user.click(look);
+    const shown = await screen.findByRole("spinbutton", { name: "Page" });
+    expect(shown).toHaveValue(2);
+    await waitFor(() => expect(location.search).toBe("?view=pages&page=2"));
+
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(shown).toHaveValue(3);
+    await user.click(look);
+    expect(shown).toHaveValue(2);
+
+    await user.click(screen.getByRole("tab", { name: /Invoices/ }));
+    await user.click(screen.getByRole("tab", { name: /Pages/ }));
+    expect(await screen.findByRole("spinbutton", { name: "Page" })).toHaveValue(1);
+  });
+
+  it("leads to the first of several pages", async () => {
+    const message = "Pages 2–3 have something on them, but no text could be made out.";
+    const { user } = open({
+      issues: [{ ...issue, code: "illegible_pages", message, actual: "2–3" }],
+    });
+    await user.click(await screen.findByRole("button", { name: "Look at the pages" }));
+    expect(await screen.findByRole("spinbutton", { name: "Page" })).toHaveValue(2);
+  });
+
   it("doesn't take the next one along with the second half of a double click", async () => {
     const another = { ...issue, id: "i2", message: "Page 9 could not be read." };
     const { user, path, sent } = open({ issues: [issue, another] });
@@ -381,24 +414,17 @@ describe("the pages of a file", () => {
     expect(screen.getByRole("button", { name: "Type one in" })).toBeDisabled();
   });
 
-  it("let somebody type in a second one that begins where another one ends", async () => {
-    const { user, path, sent } = open(
-      {},
-      { query: "?page=2", invoices: [aRow({ first_page: 1, last_page: 2 })] },
-    );
+  it.each([
+    ["where another one ends", aRow({ first_page: 1, last_page: 2 })],
+    ["beside another one", aRow({ first_page: 2, last_page: 2 })],
+  ])("let somebody type in a second one %s", async (_, first) => {
+    const { user, path, sent } = open({}, { query: "?page=2", invoices: [first] });
     api.answer({ [`POST ${path}/records`]: () => ({ id: "new-one" }) });
     const place = within(await screen.findByRole("region", { name: "On this page" }));
     expect(await place.findByRole("link", { name: /INV-7/ })).toBeVisible();
     await user.click(place.getByRole("button", { name: "Type in another one" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/review/new-one"));
     expect(sent("POST", "/records")[0]?.body).toEqual({ first_page: 2 });
-  });
-
-  it("offer no second one where an invoice begins, as there can only be one", async () => {
-    open({}, { query: "?page=2", invoices: [aRow({ first_page: 2, last_page: 2 })] });
-    const place = within(await screen.findByRole("region", { name: "On this page" }));
-    expect(await place.findByRole("link", { name: /INV-7/ })).toBeVisible();
-    expect(place.queryByRole("button")).toBeNull();
   });
 
   it("are listed when they couldn't be read", async () => {

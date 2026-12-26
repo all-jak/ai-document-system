@@ -22,6 +22,7 @@ export function aboutPage(page: PageSummary): string | null {
   if (page.source === "text") return "Digital text";
   if (page.source !== "ocr") return null;
   if (page.warnings.includes("blank")) return "A blank page";
+  if (page.warnings.includes("illegible")) return "Scanned, but no text could be made out";
   // A percentage would mislead: at 97% every second name on a page was misread.
   if (!page.hard_to_read) return "Scanned, clearly legible";
   const flaws = page.warnings.map((warning) => FLAWS[warning]).filter((flaw) => flaw !== undefined);
