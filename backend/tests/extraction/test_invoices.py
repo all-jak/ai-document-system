@@ -16,7 +16,7 @@ from docintel.extraction.errors import AiError
 from docintel.extraction.invoices import READ, read_invoice
 from docintel.pipeline.layout import PageSource
 from tests.support.ai import *  # noqa: F403
-from tests.support.ai import StandIn, at, invoice_answer, item_at, tax_at
+from tests.support.ai import StandIn, at, date_at, invoice_answer, item_at, tax_at
 from tests.unit.drawing import draw
 
 INVOICE = draw("""
@@ -29,7 +29,7 @@ INVOICE = draw("""
 """)
 READING = invoice_answer(
     invoice_number=at(1, "INV-77"),
-    invoice_date=at(2, "12 May 2026", iso="2026-05-12"),
+    invoice_date=date_at(2, "12 May 2026", "2026-05-12"),
     supplier_name=at(1, "Acme Ltd"),
     currency=at(6, "$", code="USD"),
     subtotal=at(4, "9.00"),
@@ -248,8 +248,29 @@ def test_what_the_model_doubts_stays_in_doubt(read):
 
 @pytest.mark.parametrize("iso", [None, "12 May", "2026-13-40"])
 def test_a_date_that_the_model_could_not_convert_is_still_printed(read, iso):
-    raw, _ = read([INVOICE], READING | {"invoice_date": at(2, "12 May 2026", iso=iso)})
+    raw, _ = read([INVOICE], READING | {"invoice_date": date_at(2, "12 May 2026", iso)})
     assert (raw.invoice_date.text, raw.iso_date) == ("12 May 2026", None)
+
+
+@pytest.mark.parametrize(
+    ("country", "order"), [("US", "mdy"), ("de", "dmy"), ("Germany", None), (None, None)]
+)
+def test_the_country_of_the_supplier_says_whether_day_or_month_comes_first(read, country, order):
+    dated = {"invoice_date": date_at(2, "12 May 2026", country=country)}
+    raw, _ = read([INVOICE], READING | dated)
+    assert raw.date_order == order
+
+
+def test_a_date_that_has_another_name_on_the_page_stays_in_doubt(read):
+    """Where no invoice date is printed, models like to give the due date in its place."""
+    due = {"other_dates": [{"label": "Payment due", "text": "12 May 2026"}]}
+
+    raw, _ = read([INVOICE], READING | due)
+    assert raw.invoice_date.doubt == "“12 May 2026” may be another date (“Payment due”)."
+
+    named = date_at(2, "12 May 2026", "2026-05-12", label="Invoice date")
+    raw, _ = read([INVOICE], READING | due | {"invoice_date": named})
+    assert raw.invoice_date.doubt is None
 
 
 @pytest.mark.parametrize(

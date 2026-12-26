@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from docintel.domain.dates import Order
 from docintel.domain.invoice import DocumentType, FieldStatus
 from docintel.extraction.interpret import INFERRED, UNCLEAR, interpret
 from docintel.extraction.readings import RawInvoice, RawLine, RawTax, Reading
@@ -233,8 +234,8 @@ def test_a_currency_that_cannot_be_is_not_kept(text, code):
 # --- Dates -------------------------------------------------------------------------
 
 
-def day(text: str, iso: date | None = None, *lines: str, **extra):
-    raw = RawInvoice(invoice_date=read(text, **extra), iso_date=iso)
+def day(text: str, iso: date | None = None, *lines: str, order: Order | None = None, **extra):
+    raw = RawInvoice(invoice_date=read(text, **extra), date_order=order, iso_date=iso)
     return interpret(raw, [page(f"Date {text}", *lines)]).invoice_date
 
 
@@ -252,17 +253,28 @@ def test_a_date_with_two_readings_is_flagged_with_both():
 
 
 def test_another_date_in_the_document_settles_the_order():
-    field = day("03/04/2026", None, "Due 25/04/2026")
-    assert (field.value, field.status, field.note) == (date(2026, 4, 3), FOUND, None)
+    for order in (None, "dmy", "mdy"):
+        field = day("03/04/2026", None, "Due 25/04/2026", order=order)
+        assert (field.value, field.status, field.note) == (date(2026, 4, 3), FOUND, None)
 
 
 @pytest.mark.parametrize(
-    ("iso", "read_as"), [(date(2026, 4, 3), "3 April 2026"), (date(2026, 3, 4), "4 March 2026")]
+    ("order", "value", "read_as"),
+    [("dmy", date(2026, 4, 3), "3 April 2026"), ("mdy", date(2026, 3, 4), "4 March 2026")],
 )
-def test_the_model_may_know_the_order_from_the_rest_of_the_document(iso, read_as):
-    field = day("03/04/2026", iso)
-    assert (field.value, field.status, field.confidence) == (iso, FOUND, INFERRED)
+@pytest.mark.parametrize("iso", [date(2026, 4, 3), date(2026, 3, 4), None])
+def test_the_model_may_know_the_order_from_the_rest_of_the_document(order, value, read_as, iso):
+    """Its own conversion doesn't count: models know that the month comes first, and still write
+    the date as if the day did."""
+    field = day("03/04/2026", iso, order=order)
+    assert (field.value, field.status, field.confidence) == (value, FOUND, INFERRED)
     assert field.note == f"“03/04/2026” was read as {read_as}."
+
+
+def test_a_conversion_without_the_order_settles_nothing():
+    field = day("03/04/2026", date(2026, 3, 4))
+    assert (field.value, field.status) == (date(2026, 3, 4), UNCERTAIN)
+    assert field.note == "Could be 4 March 2026 or 3 April 2026."
 
 
 @pytest.mark.parametrize(
@@ -284,6 +296,12 @@ def test_a_date_in_another_language_is_as_good_as_its_numbers():
     field = day("mbledhja e tretë 2026", date(2026, 5, 3))
     assert (field.value, field.status) == (date(2026, 5, 3), UNCERTAIN)
     assert field.note == "“mbledhja e tretë 2026” was read as 3 May 2026. Please check it."
+
+
+def test_what_is_no_date_at_all_is_none():
+    """Models fill the gap with whatever stands beside it."""
+    for text in ("INV-77", "HDX6TMC", "n/a"):
+        assert day(text).status is FieldStatus.MISSING
 
 
 def test_an_impossible_date_is_invalid():

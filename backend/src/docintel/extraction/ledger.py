@@ -26,7 +26,7 @@ from docintel.domain.invoice import (
     LineItem,
     TaxLine,
 )
-from docintel.extraction.answers import ListAnswer, ListCurrency, SheetAnswer
+from docintel.extraction.answers import ORDERS, ListAnswer, ListCurrency, SheetAnswer
 from docintel.extraction.interpret import (
     INFERRED,
     UNCLEAR,
@@ -71,7 +71,6 @@ _MONEY = (
     "item_tax",
     "item_discount",
 )
-_ORDERS: dict[str | None, Order] = {"day_first": "dmy", "month_first": "mdy"}
 
 type _Cells = dict[str, list[Cell]]
 """The filled cells of a row, by what they hold."""
@@ -187,7 +186,7 @@ class InvoiceList:
 
     @cached_property
     def order_by_model(self) -> Order | None:
-        return _ORDERS.get(self._plan.date_order)
+        return ORDERS.get(self._plan.date_order)
 
     @cached_property
     def shares(self) -> set[str]:

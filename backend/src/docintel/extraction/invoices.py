@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 from pydantic import BaseModel
 
+from docintel.domain.dates import order_in
 from docintel.domain.invoice import DocumentType, Lookalike
 from docintel.extraction.ai import Assistant, Picture, Task, in_short, prompt
 from docintel.extraction.answers import InvoiceAnswer, Printed, PrintedItem, PrintedTax
@@ -45,7 +46,7 @@ type PageImage = Callable[[int], np.ndarray]
 """Gives the upright picture of a page. Raises ``LookupError`` if there is none."""
 
 _NAMES = ("invoice_number", "invoice_date", "supplier_name", "customer_name", "currency")
-_WITH = {"invoice_date": ("iso_date",), "currency": ("currency_code",)}
+_WITH = {"invoice_date": ("date_order", "iso_date"), "currency": ("currency_code",)}
 _AMOUNTS = ("subtotal", "discount", "total")
 _LISTS = {"taxes": "tax", "charges": "shipping"}
 """Values that may be printed several times, and the field they are added up in."""
@@ -207,7 +208,11 @@ class _Checked:
                 setattr(raw, name, found)
             else:
                 raw.rejected[name] = in_short(value.text)
-        raw.iso_date = _day(answer.invoice_date.iso) if answer.invoice_date else None
+        if answer.invoice_date:
+            raw.date_order = order_in(answer.invoice_date.country)
+            raw.iso_date = _day(answer.invoice_date.iso)
+        if raw.invoice_date and not raw.invoice_date.doubt:
+            raw.invoice_date = replace(raw.invoice_date, doubt=_may_be_another(answer))
         if answer.currency:
             raw.currency_code = answer.currency.code.strip().upper() or None
         raw.charges = tuple(found for _, found in self._each(raw, "charges", answer.charges))
@@ -314,6 +319,18 @@ def _type_of(answer: str) -> DocumentType:
     if answer == Lookalike.CORRECTION:
         return DocumentType.CREDIT_NOTE
     return DocumentType.INVOICE if answer in _LOOKALIKES else DocumentType(answer)
+
+
+def _may_be_another(answer: InvoiceAnswer) -> str | None:
+    """A date that the page doesn't call the invoice date, but that the answer has as another."""
+    day = answer.invoice_date
+    if day is None or day.label:
+        return None
+    for other in answer.other_dates:
+        if other.text.strip() == day.text.strip():
+            name = f" (“{other.label}”)" if other.label else ""
+            return in_short(f"“{day.text}” may be another date{name}.")
+    return None
 
 
 def _day(iso: str | None) -> date | None:

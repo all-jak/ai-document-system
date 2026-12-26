@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 
+from docintel.domain.dates import Order
 from docintel.domain.invoice import DocumentType, Lookalike
 from docintel.pipeline.layout import Box
 
@@ -62,8 +63,10 @@ class RawInvoice:
     """What the model calls those that share the pages with this one."""
     invoice_number: Reading | None = None
     invoice_date: Reading | None = None
+    date_order: Order | None = None
     iso_date: date | None = None
-    """The day that the printed date means, according to the model."""
+    """What the printed date means, according to the model: whether day or month comes first in
+    the country of the supplier, and which day it is."""
     supplier_name: Reading | None = None
     customer_name: Reading | None = None
     currency: Reading | None = None

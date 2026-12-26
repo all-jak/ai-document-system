@@ -12,6 +12,9 @@ from typing import Literal
 
 Order = Literal["dmy", "mdy"]
 
+_MONTH_FIRST = frozenset({"US", "AS", "FM", "GU", "MH", "MP", "PH", "PR", "PW", "VI"})
+_BOTH_WAYS = frozenset({"CA"})
+
 _MONTH_NAMES = (
     "january janvier januar enero gennaio janeiro januari",
     "february fevrier februar febrero febbraio fevereiro februari",
@@ -157,6 +160,14 @@ def is_printed(day: date, text: str) -> bool:
 
     has_name = re.search(r"[^\W\d_]{3}", text) is not None
     return use(day.year, day.year % 100) and use(day.day) and (use(day.month) or has_name)
+
+
+def order_in(country: str | None) -> Order | None:
+    """How a country writes 03/04/2026, by its two letters. Nothing if both ways are common."""
+    code = (country or "").strip().upper()
+    if not re.fullmatch(r"[A-Z]{2}", code) or code in _BOTH_WAYS:
+        return None
+    return "mdy" if code in _MONTH_FIRST else "dmy"
 
 
 def date_order(texts: Iterable[str]) -> Order | None:

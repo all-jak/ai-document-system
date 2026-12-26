@@ -23,7 +23,14 @@ from docintel.domain.amounts import (
     parse_with_one_mark,
 )
 from docintel.domain.currency import CURRENCY_CODES, mark_in, meanings
-from docintel.domain.dates import Order, date_order, find_dates, is_printed, parse_date
+from docintel.domain.dates import (
+    Order,
+    ParsedDate,
+    date_order,
+    find_dates,
+    is_printed,
+    parse_date,
+)
 from docintel.domain.invoice import (
     AMOUNT_FIELDS,
     LINE_COLUMNS,
@@ -120,7 +127,7 @@ def interpret(raw: RawInvoice, pages: Sequence[Page]) -> Invoice:
         looks_like=raw.looks_like,
         other_documents=list(raw.other_documents),
         invoice_number=_text(raw.invoice_number, context),
-        invoice_date=_date(raw.invoice_date, raw.iso_date, context),
+        invoice_date=_date(raw, context),
         supplier_name=_text(raw.supplier_name, context),
         customer_name=_text(raw.customer_name, context),
         currency=context.currency,
@@ -227,29 +234,39 @@ def read_currency(reading: Reading | None, code: str | None) -> Extracted[str]:
     return found
 
 
-def _date(reading: Reading | None, iso: date | None, context: Context) -> Extracted[date]:
-    if reading is None:
-        return Extracted[date].missing()
+def _date(raw: RawInvoice, context: Context) -> Extracted[date]:
+    """If day and month could be swapped, another date in the document tells which comes first, or
+    else the country of the supplier. How the model converts the date itself is no evidence: it
+    often knows that the month comes first there, and then writes the day as if it didn't."""
+    reading, iso = raw.invoice_date, raw.iso_date
+    if reading is None or not (iso or len(re.findall(r"\d+", reading.text)) > 1):
+        return Extracted[date].missing()  # "INV-77" is no date that was printed wrongly
     found = Extracted[date](
         status=FieldStatus.FOUND, confidence=reading.confidence, evidence=_evidence(reading)
     )
-    printed = parse_date(reading.text, context.order)
-    possible = [day for day in (printed.value, printed.alternative) if day] if printed else []
-    found.value = iso or next(iter(possible), None)
+    order = context.order or raw.date_order
+    either, possible = _days(parse_date(reading.text)), _days(parse_date(reading.text, order))
+    found.value = next(iter(possible), None)
+    if iso and not (order and iso in either):
+        found.value = iso
     if found.value is None:
         found.status = FieldStatus.INVALID
         return found
     others = [day for day in possible if day != found.value]
     note = read_as(reading.text, found.value)
-    if others and iso not in possible:
+    if others:
         _doubt(found, either_day(found.value, others[0]))
     elif not possible and not is_printed(found.value, reading.text):
         _doubt(found, f"{note} Please check it.")
-    elif others or not possible:
+    elif not possible or (either != [found.value] and not context.order):
         found.confidence, found.note = min(found.confidence, INFERRED), note
     if reading.doubt or context.is_unclear(reading):
         _doubt(found, reading.doubt or found.note)
     return found
+
+
+def _days(printed: ParsedDate | None) -> list[date]:
+    return [day for day in (printed.value, printed.alternative) if day] if printed else []
 
 
 def _in_words(day: date) -> str:

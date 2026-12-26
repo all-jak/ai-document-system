@@ -2,6 +2,10 @@
 
 All parts are required, and what isn't there is null: some providers accept no other form, and
 a model that has to say null doesn't forget to look.
+
+Some parts are only there for the model itself, because it fills in the form from top to bottom.
+Having to say first what the page calls a value, which dates are other ones, or whose bank account
+is given keeps it from taking the next best thing for what isn't printed.
 """
 
 from __future__ import annotations
@@ -10,7 +14,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from docintel.domain.dates import Order
 from docintel.domain.invoice import DocumentType, Lookalike
+
+DateOrder = Literal["day_first", "month_first"]
+ORDERS: dict[DateOrder | None, Order] = {"day_first": "dmy", "month_first": "mdy"}
 
 
 class Answer(BaseModel):
@@ -18,13 +26,20 @@ class Answer(BaseModel):
 
 
 class Printed(Answer):
+    label: str | None
     text: str
     line: int
     doubt: str | None
 
 
 class PrintedDate(Printed):
+    country: str | None
     iso: str | None
+
+
+class OtherDate(Answer):
+    label: str | None
+    text: str
 
 
 class PrintedCurrency(Printed):
@@ -97,7 +112,7 @@ class ListAnswer(Answer):
     first_row: int
     one_row_is: Literal["invoice", "line_item"]
     columns: list[ListColumn]
-    date_order: Literal["day_first", "month_first"] | None
+    date_order: DateOrder | None
     currencies: list[ListCurrency]
 
 
@@ -126,7 +141,9 @@ class InvoiceAnswer(Answer):
     ]
     other_documents: list[str]
     invoice_number: Printed | None
+    other_dates: list[OtherDate]
     invoice_date: PrintedDate | None
+    supplier_details: str | None
     supplier_name: Printed | None
     customer_name: Printed | None
     currency: PrintedCurrency | None

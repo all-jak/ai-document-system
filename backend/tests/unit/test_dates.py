@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from docintel.domain.dates import date_order, is_printed, parse_date
+from docintel.domain.dates import date_order, is_printed, order_in, parse_date
 
 
 @pytest.mark.parametrize(
@@ -110,3 +110,16 @@ def test_a_day_is_not_printed_if_one_of_its_numbers_is_missing(text):
 def test_every_number_is_used_once():
     assert is_printed(date(2026, 5, 5), "05/05/2026")
     assert not is_printed(date(2026, 5, 5), "05/2026 x")
+
+
+@pytest.mark.parametrize(
+    ("country", "order"),
+    [("US", "mdy"), ("PR", "mdy"), ("GB", "dmy"), ("IN", "dmy"), (" us ", "mdy")],
+)
+def test_the_country_says_whether_day_or_month_comes_first(country, order):
+    assert order_in(country) == order
+
+
+@pytest.mark.parametrize("country", ["CA", "USA", "", "??", None])
+def test_nothing_is_said_about_a_country_with_both_habits_or_none_at_all(country):
+    assert order_in(country) is None

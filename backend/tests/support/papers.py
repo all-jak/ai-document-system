@@ -19,6 +19,7 @@ from evaluation.invoices import CENT, InvoiceSpec
 from evaluation.layouts import LAYOUTS
 from rapidfuzz import fuzz
 
+from docintel.domain.dates import order_in, parse_date
 from tests.support.ai import (
     Asked,
     at,
@@ -190,7 +191,7 @@ def _read(text: str) -> dict[str, Any]:
     return invoice_answer(
         document_type=paper.kind,
         invoice_number=value("invoice_number", paper.number),
-        invoice_date=value("invoice_date", paper.day, iso=paper.iso or _iso(paper.day)),
+        invoice_date=value("invoice_date", paper.day, **_day(paper)),
         supplier_name=value("supplier_name", paper.supplier),
         customer_name=value("customer_name", paper.customer),
         currency=currency,
@@ -205,6 +206,18 @@ def _read(text: str) -> dict[str, Any]:
         ],
         total=total,
     )
+
+
+def _day(paper: Paper) -> dict[str, str | None]:
+    """What the printed day means."""
+    iso = paper.iso or _iso(paper.day)
+    countries = (country for country in ("GB", "US") if _is(paper.day, country, iso))
+    return {"country": next(countries, None), "iso": iso}
+
+
+def _is(day: str | None, country: str, iso: str | None) -> bool:
+    read = parse_date(day or "", order_in(country))
+    return read is not None and read.value.isoformat() == iso
 
 
 def _iso(day: str | None) -> str | None:

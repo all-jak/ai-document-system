@@ -120,7 +120,7 @@ The same characters mean different things on different invoices. Some of it the 
 | Printed | May mean | Settled by |
 |---|---|---|
 | `1.234` | A thousand and more, or a little over one | The other amounts, and the currency: yen have no decimals, Kuwaiti dinars have three |
-| `03/04/2026` | 3 April or 4 March | The other dates, or the model |
+| `03/04/2026` | 3 April or 4 March | The other dates, or the country of the supplier, which the model names |
 | `$` | Dollars of the US, Canada, Australia and others | The model |
 | `10.526.70` on a photo | 10,526.70 with a comma that OCR took for a dot, or no amount at all | The sums |
 | `- 104.99` | A minus, or a dash after the label | How close the dash stands |

@@ -75,7 +75,11 @@ type Answering = Callable[[Asked], dict[str, Any] | Exception]
 
 def at(line: int, text: str, doubt: str | None = None, **more: object) -> dict[str, Any]:
     """A printed value in an answer."""
-    return {"text": text, "line": line, "doubt": doubt, **more}
+    return {"label": None, "text": text, "line": line, "doubt": doubt, **more}
+
+
+def date_at(line: int, text: str, iso: str | None = None, **more: object) -> dict[str, Any]:
+    return at(line, text, **{"country": None, "iso": iso, **more})
 
 
 def tax_at(line: int, text: str, rate: str | None = None, included: bool = False) -> dict[str, Any]:
@@ -91,7 +95,7 @@ def item_at(line: int, description: str | None = None, **more: object) -> dict[s
 def invoice_answer(**given: object) -> dict[str, Any]:
     """The answer for a document that prints nothing but what is given."""
     empty: dict[str, Any] = dict.fromkeys(InvoiceAnswer.model_fields)
-    names = ("other_documents", "taxes", "charges", "line_items")
+    names = ("other_documents", "other_dates", "taxes", "charges", "line_items")
     lists: dict[str, Any] = {name: [] for name in names}
     return empty | {"document_type": "invoice"} | lists | given
 
