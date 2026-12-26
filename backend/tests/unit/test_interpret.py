@@ -117,6 +117,19 @@ def test_an_amount_with_other_words_is_in_doubt_until_a_sum_proves_it():
     assert interpret(raw, [page("x")]).total.status is FOUND
 
 
+def test_an_amount_with_one_mark_for_everything_is_in_doubt_until_a_sum_proves_it():
+    """In a blurred picture OCR takes commas for dots."""
+    total = {"total": read("$12.105.71")}
+    raw = RawInvoice(subtotal=read("$10.526.70"), taxes=(taxed("$1.579.01"),), **total)
+    invoice = interpret(raw, [scanned()])
+    assert (invoice.subtotal.value, invoice.subtotal.status) == (Decimal("10526.70"), FOUND)
+    assert (invoice.tax.value, invoice.tax.status) == (Decimal("1579.01"), FOUND)
+
+    alone = interpret(RawInvoice(**total), [scanned()]).total
+    assert (alone.value, alone.status) == (Decimal("12105.71"), UNCERTAIN)
+    assert alone.note == "“$12.105.71” was read as 12105.71. Please check it."
+
+
 @pytest.mark.parametrize("text", ["3 items", "see note 3", "Due -Foo 120.00", "2 x 60.00 net"])
 def test_a_number_among_words_is_not_taken_for_an_amount(text):
     total = interpret(RawInvoice(total=read(text)), [page("x")]).total

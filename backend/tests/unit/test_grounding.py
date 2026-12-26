@@ -1,5 +1,7 @@
 """A value counts only if it is printed where the model says it is, or at least nearby."""
 
+from dataclasses import replace
+
 import pytest
 
 from docintel.extraction.grounding import Grounder
@@ -157,9 +159,30 @@ def test_different_dashes_and_quotes_are_the_same_character():
     assert page.find("Müller's Bäckerei - Köln", line=1).text == "Müller’s Bäckerei – Köln"
 
 
-def test_spaces_lost_by_ocr_do_not_matter():
-    page = Grounder([draw("AcmeTrading Ltd", source=PageSource.OCR)])
-    assert page.find("Acme Trading Ltd", line=1).text == "AcmeTrading Ltd"
+def test_spaces_lost_by_ocr_are_put_back():
+    """The model has seen the picture."""
+    page = Grounder([draw("AcmeTrading Ltd     Steelbolts, M 8", source=PageSource.OCR)])
+    assert page.find("Acme Trading  Ltd", line=1).text == "Acme Trading Ltd"
+    assert page.find("Steel bolts, M8", line=1).text == "Steel bolts, M8"
+
+
+def test_in_every_other_way_the_text_stays_as_it_is_printed():
+    scan = Grounder([draw("ACMETrading Ltd     -120.00", source=PageSource.OCR)])
+    assert scan.find("Acme Trading Ltd", line=1).text == "ACMETrading Ltd"
+    assert scan.find("120.00", line=1, amount=True).text == "-120.00"
+    digital = Grounder([draw("AcmeTrading Ltd")])
+    assert digital.find("Acme Trading Ltd", line=1).text == "AcmeTrading Ltd"
+
+
+def test_a_line_that_was_read_on_a_picture_is_treated_like_one_of_a_scan():
+    """Such as the name on the logo of a page that is digital otherwise."""
+    page = draw("AcmeTrading Ltd\nBolts 0ne box of ten")
+    logo = {word for word in page.words if word.y0 < 0.04}
+    page.words = [replace(word, confidence=0.95) if word in logo else word for word in page.words]
+    grounder = Grounder([page])
+    assert grounder.find("Acme Trading Ltd", line=1).text == "Acme Trading Ltd"
+    assert grounder.find("Acme Tradlng Ltd", line=1).doubt
+    assert grounder.find("Bolts one box of ten", line=2) is None
 
 
 def test_a_misread_character_on_a_scan_is_accepted_with_a_warning():
@@ -169,6 +192,44 @@ def test_a_misread_character_on_a_scan_is_accepted_with_a_warning():
     assert name.confidence <= 0.5
     assert page.find("1.818,00", line=1).confidence <= 0.5
     assert page.find("Globex Corporation", line=1) is None
+
+
+BLURRED = "Bolts      12.000     45.90     -$10.526.70"
+
+
+@pytest.mark.parametrize(
+    ("said", "text"),
+    [("12,000", "12,000"), ("45,90", "45,90"), ("$10,526.70", "-$10,526.70")],
+)
+def test_a_number_may_have_other_marks_where_ocr_read_it(said, text):
+    """In a blurred picture it takes commas for dots, but the model has seen the picture."""
+    printed = Grounder([draw(BLURRED, source=PageSource.OCR)])
+    found = printed.find(said, line=1, amount=True)
+    assert (found.text, found.doubt) == (text, None)
+    assert found.box == printed.find(text.replace(",", "."), line=1).box
+    assert max(found.confidence, found.legibility) <= 0.5  # until a sum proves it
+
+
+@pytest.mark.parametrize("said", ["45,80", "4,590", "1,2000", "0,00"])
+def test_every_digit_of_such_a_number_has_to_be_the_same(said):
+    printed = Grounder([draw(BLURRED, source=PageSource.OCR)])
+    assert printed.find(said, line=1, numeric=True) is None
+
+
+def test_commas_are_no_dots_in_other_texts_and_on_digital_pages():
+    assert Grounder([draw(BLURRED, source=PageSource.OCR)]).find("45,90", line=1) is None
+    assert Grounder([draw(BLURRED)]).find("45,90", line=1, numeric=True) is None
+
+
+def test_the_printed_marks_stay_if_there_are_more_than_were_seen():
+    printed = Grounder([draw("Refund   -Rs. 1.234.00", source=PageSource.OCR)])
+    assert printed.find("1,234.00", line=1, amount=True).text == "-Rs. 1.234.00"
+
+
+def test_a_line_is_known_by_its_numbers_whatever_their_marks_are():
+    texts = ["45,90", "$10,526.70", "9,00"]
+    assert Grounder([draw(BLURRED, source=PageSource.OCR)]).count(texts, line=1) == 2
+    assert Grounder([draw(BLURRED)]).count(texts, line=1) == 0
 
 
 def test_near_misses_are_refused_in_digital_documents():

@@ -2,7 +2,7 @@
 
 The model copies text and names the line it came from. Nothing it returns is taken for certain
 unless that text is found on the pages, and what is kept is the printed text with its position,
-not the model's copy of it.
+not the model's copy of it. Only the spaces that OCR lost come from the model.
 """
 
 from __future__ import annotations
@@ -10,22 +10,24 @@ from __future__ import annotations
 import re
 import unicodedata
 from bisect import bisect_right
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property, lru_cache
 from itertools import accumulate
 
 from rapidfuzz import fuzz
 
-from docintel.domain.amounts import sign_around
+from docintel.domain.amounts import parse_rate, sign_around
 from docintel.extraction.readings import Reading
-from docintel.pipeline.layout import Page, Word, cover, text_of
+from docintel.pipeline.layout import Box, Page, Word, cover, text_of
 
 ELSEWHERE = 0.8
 """Confidence in a value that is printed, but not on the line the model named."""
 MISREAD = 0.5
 """Confidence in a value that differs from the scanned text by a character or so."""
 _SAME = str.maketrans({"’": "'", "‘": "'", "`": "'", "´": "'", "“": '"', "”": '"', "−": "-"})
+_ONE_MARK = str.maketrans({",": ".", "'": "."})
+_MARK = re.compile(r"[.,'’‘`´]")
 _DASHES = re.compile(r"[\u2010-\u2015]")
 _DASH = re.compile(r"^[-\u2010-\u2015−]$")
 _CLOSE_ENOUGH = 85
@@ -76,6 +78,11 @@ class _Words:
     def letters(self) -> str:
         return self._spread[0]
 
+    @cached_property
+    def with_one_mark(self) -> str:
+        """The letters with a dot for every comma. In a blurred picture they look the same."""
+        return self.letters.translate(_ONE_MARK)
+
     @property
     def places(self) -> list[_Place]:
         """Where each of the letters stands."""
@@ -101,6 +108,11 @@ class _Line:
     @cached_property
     def whole(self) -> _Words:
         return _Words([word for column in self.columns for word in column.words])
+
+    @cached_property
+    def was_recognised(self) -> bool:
+        """Whether OCR read it, on a scan or on a picture that a digital page has."""
+        return self.page.is_scanned or any(word.confidence < 1 for word in self.whole.words)
 
 
 class Grounder:
@@ -128,14 +140,16 @@ class Grounder:
         line: int,
         *,
         whole: bool = False,
+        numeric: bool = False,
         amount: bool = False,
         among: Sequence[int] | None = None,
     ) -> Reading | None:
         """Where the text is printed, or ``None`` if it is not in the document.
 
-        ``whole`` refuses a match that is only part of an identifier. An ``amount`` comes with
-        the sign it is printed with, whether the text has it or not. ``among`` are the only lines
-        that the text may begin on, in the order in which they are looked through.
+        ``whole`` refuses a match that is only part of an identifier. What is ``numeric`` may have
+        other marks where OCR read it. So may an ``amount``, which also comes with the sign it is
+        printed with, whether the text has it or not. ``among`` are the only lines that the text
+        may begin on, in the order in which they are looked through.
         """
         wanted = _squash(text)
         if not wanted:
@@ -144,12 +158,38 @@ class Grounder:
             candidate = self._lines[number - 1]
             if words := _exact(candidate.whole, wanted, whole, amount):
                 weight = 1.0 if number == line else ELSEWHERE
-                return _as_reading(words, candidate.page, weight)
+                found = _as_reading(words, candidate.page, weight)
+                if candidate.was_recognised and "".join(text.split()) == found.text.replace(
+                    " ", ""
+                ):
+                    return replace(found, text=" ".join(text.split()))
+                return found
         starts = self.around(line, by=_LINES_ABOVE) if among is None else among
         nearby = self.around(line, by=1) if among is None else among
+        if numeric or amount:
+            alike = self._with_other_marks(text, wanted, nearby, amount)
+            if alike:
+                return alike
         return self._going_on_below(text, wanted, starts, whole) or self._misread(
             text, wanted, nearby
         )
+
+    def rate(
+        self, text: str, among: Iterable[int], taken: Collection[Box | None]
+    ) -> Reading | None:
+        """A percentage that is known by its number: in many tables only the heading has the sign.
+
+        What stands at the places that are ``taken`` was read as something else.
+        """
+        wanted = parse_rate(text)
+        if wanted is None:
+            return None
+        for line in (self._lines[number - 1] for number in among):
+            for word in line.whole.words:
+                is_taken = any(_is_in(word, box) for box in taken if box)
+                if parse_rate(word.text) == wanted and not is_taken:
+                    return _as_reading([word], line.page)
+        return None
 
     def around(self, line: int, by: int | None = None) -> list[int]:
         """The numbers of the lines, or of those not further away from one, the nearest first."""
@@ -158,9 +198,10 @@ class Grounder:
         return sorted(near, key=lambda number: abs(number - line))
 
     def count(self, texts: Iterable[str], line: int) -> int:
-        """How many of the texts are printed on a line."""
-        words = self._lines[line - 1].whole
-        return sum(_exact(words, _squash(text), whole=False) is not None for text in texts)
+        """How many of the texts are printed on a line, whatever OCR took their marks for."""
+        words, was_recognised = self._lines[line - 1].whole, self._lines[line - 1].was_recognised
+        found = (_exact(words, _squash(text), False, alike=was_recognised) for text in texts)
+        return sum(one is not None for one in found)
 
     def seen(self, text: str, line: int) -> Reading | None:
         """What the model saw on that line in the picture of a scan, although the recognised text
@@ -212,12 +253,30 @@ class Grounder:
                         ways.append((number, below, left, [*found, *below.words]))
         return None
 
+    def _with_other_marks(
+        self, text: str, wanted: str, nearby: Iterable[int], amount: bool
+    ) -> Reading | None:
+        """In what OCR read, a number that has the same digits but a dot in place of a comma.
+
+        Two have read its digits then. A sum has to prove that the marks are right.
+        """
+        for candidate in (self._lines[number - 1] for number in nearby):
+            if not candidate.was_recognised:
+                continue
+            if words := _exact(candidate.whole, wanted, False, amount, alike=True):
+                printed, seen = text_of(words), _MARK.findall(text)
+                if len(_MARK.findall(printed)) == len(seen):
+                    marks = iter(seen)
+                    printed = _MARK.sub(lambda _, marks=marks: next(marks), printed)
+                return _guess(printed, candidate.page, words)
+        return None
+
     def _misread(self, text: str, wanted: str, nearby: Iterable[int]) -> Reading | None:
-        """On scans, accept what differs from the text by about one character."""
+        """In what OCR read, accept what differs from the text by about one character."""
         if not _SHORTEST_GUESS <= len(wanted) <= _LONGEST_GUESS:
             return None
         for candidate in (self._lines[number - 1] for number in nearby):
-            if not candidate.page.is_scanned:
+            if not candidate.was_recognised:
                 continue
             line_of = candidate.whole
             found = fuzz.partial_ratio_alignment(
@@ -229,6 +288,11 @@ class Grounder:
                 doubt = f"Unclear print: “{text_of(words)}”."
                 return _guess(text, candidate.page, words, doubt)
         return None
+
+
+def _is_in(word: Word, box: Box) -> bool:
+    left, top, right, bottom = box
+    return left <= (word.x0 + word.x1) / 2 <= right and top <= word.middle <= bottom
 
 
 def _as_reading(words: Iterable[Word], page: Page, weight: float = 1.0) -> Reading:
@@ -245,7 +309,7 @@ def _as_reading(words: Iterable[Word], page: Page, weight: float = 1.0) -> Readi
     )
 
 
-def _guess(text: str, page: Page, words: Sequence[Word], doubt: str) -> Reading:
+def _guess(text: str, page: Page, words: Sequence[Word], doubt: str | None = None) -> Reading:
     """The model's own words for what is printed at a place."""
     return Reading(
         text=" ".join(text.split()),
@@ -258,16 +322,21 @@ def _guess(text: str, page: Page, words: Sequence[Word], doubt: str) -> Reading:
     )
 
 
-def _exact(among: _Words, wanted: str, whole: bool, amount: bool = False) -> list[Word] | None:
-    words = among.words
-    start = among.letters.find(wanted)
+def _exact(
+    among: _Words, wanted: str, whole: bool, amount: bool = False, *, alike: bool = False
+) -> list[Word] | None:
+    """The words that are the text. If its marks are ``alike``, a comma may be a dot there."""
+    words, letters = among.words, among.letters
+    if alike:
+        letters, wanted = among.with_one_mark, wanted.translate(_ONE_MARK)
+    start = letters.find(wanted)
     while start >= 0:
         first, last = among.places[start], among.places[start + len(wanted) - 1]
         before = words[first[0]].text[max(first[1] - _BESIDE, 0) : first[1]]
         after = words[last[0]].text[last[1] + 1 : last[1] + 1 + _BESIDE]
         if _is_separate(before, wanted, after, whole):
             return _cut(words, *(_with_sign(words, first, last) if amount else (first, last)))
-        start = among.letters.find(wanted, start + 1)
+        start = letters.find(wanted, start + 1)
     return None
 
 

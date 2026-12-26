@@ -20,6 +20,7 @@ from docintel.domain.amounts import (
     is_money,
     parse_amount,
     parse_rate,
+    parse_with_one_mark,
 )
 from docintel.domain.currency import CURRENCY_CODES, mark_in, meanings
 from docintel.domain.dates import Order, date_order, find_dates, is_printed, parse_date
@@ -266,12 +267,15 @@ def either_day(one: date, other: date) -> str:
 def read_amount(
     text: str, mark: str | None, is_currency: Callable[[str], bool]
 ) -> tuple[Decimal | None, str | None]:
-    """An amount and, if more than a currency stands beside it, what to tell about that."""
+    """An amount and, if more than a currency stands beside it or a mark is wrong, what to tell
+    about that."""
     amount, words = apart(text)
     value = parse_amount(amount, mark)
-    if value is None or not words or is_currency(words):
+    if value is not None and (not words or is_currency(words)):
         return value, None
-    if not is_money(amount):  # as in "see note 3"
+    if value is None:
+        value = parse_with_one_mark(amount)
+    if value is None or not is_money(amount):  # as in "see note 3"
         return None, None
     return value, f"“{text}” was read as {plain_amount(value)}. Please check it."
 

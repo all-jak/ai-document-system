@@ -4,7 +4,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from docintel.domain.amounts import apart, decimal_mark, parse_amount, sign_around
+from docintel.domain.amounts import (
+    apart,
+    decimal_mark,
+    parse_amount,
+    parse_with_one_mark,
+    sign_around,
+)
 
 
 @pytest.mark.parametrize(
@@ -171,6 +177,31 @@ def test_returns_nothing_when_the_text_is_not_an_amount(text):
 )
 def test_a_long_run_of_digits_is_a_reference_and_not_an_amount(text):
     assert parse_amount(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("$10.526.70", "10526.70"),
+        ("1,579,01 €", "1579.01"),
+        ("-12.345.678.90", "-12345678.90"),
+        ("(1.234.56)", "-1234.56"),
+    ],
+)
+def test_with_one_mark_for_everything_the_groups_tell_the_cents_from_the_thousands(text, value):
+    assert parse_with_one_mark(text) == Decimal(value)
+    assert parse_amount(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        *("12.50", "1.250", "1.250.000", "1,250.00", "12.05.24", "1.2.34", "1234.567.89"),
+        *("1.250.0", "1.250.000,00", "Total", "", "123.456.789.012.345.67"),
+    ],
+)
+def test_nothing_else_is_taken_for_an_amount_with_one_mark(text):
+    assert parse_with_one_mark(text) is None
 
 
 def test_three_digits_after_a_single_separator_are_thousands_when_nothing_says_otherwise():

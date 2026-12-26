@@ -161,6 +161,63 @@ def test_a_rate_that_is_not_beside_its_tax_is_left_out(read):
     assert raw.taxes[0].rate is None
 
 
+@pytest.mark.parametrize(
+    ("printed", "said"), [("10", "10%"), ("(10,00)", "10 %"), ("10.0", "10"), ("10,0%", "10.00%")]
+)
+def test_a_rate_is_known_by_its_number(read, printed, said):
+    """In many tables only the heading has the sign, and models add it to every rate."""
+    page = draw(f"""
+        Base           % IVA      Cuota       Total
+        200,00       {printed}    20,00      220,00
+    """)
+
+    raw, asked = read([page], invoice_answer(taxes=[tax_at(2, "20,00", said)]))
+
+    [tax] = raw.taxes
+    assert (tax.amount.text, tax.rate.text) == ("20,00", printed)
+    assert len(asked) == 1
+
+
+def test_a_number_on_another_line_is_not_taken_for_the_rate(read):
+    page = draw("""
+        Widget        10      10.00     100.00
+        Net                             100.00
+        VAT                              20.00
+    """)
+    raw, _ = read([page], invoice_answer(taxes=[tax_at(3, "20.00", "10%")]))
+    assert raw.taxes[0].rate is None
+
+
+def test_the_rates_of_a_line_item_may_stand_there_without_a_sign(read):
+    page = draw("""
+        Artikel       Menge    Preis    Rabatt     MwSt.      Betrag
+        Widget          2      5,00       10         19         9,00
+    """)
+    rates = {"tax_rates": ["19%"], "discount_rate": "10%"}
+    item = item_at(2, "Widget", quantity="2", unit_price="5,00", amount="9,00", **rates)
+
+    raw, asked = read([page], invoice_answer(line_items=[item]))
+
+    [line] = raw.lines
+    assert ([rate.text for rate in line.tax_rate], line.discount_rate.text) == (["19"], "10")
+    assert (line.rejected, len(asked)) == ({}, 1)
+
+
+def test_what_was_read_as_something_else_is_not_the_rate_as_well(read):
+    """The first 10 is the quantity, 10.00 the price and the other one the tax."""
+    page = draw("""
+        10 Widget 10      10.00     100.00
+        VAT                          10.00
+    """)
+    item = item_at(1, "Widget 10", quantity="10", unit_price="10.00", amount="100.00")
+    item["tax_rates"], item["discount_rate"] = ["10%"], "10%"
+
+    raw, _ = read([page], invoice_answer(line_items=[item], taxes=[tax_at(2, "10.00", "10%")]))
+
+    assert raw.lines[0].rejected == {"tax_rate": "10%", "discount_rate": "10%"}
+    assert raw.taxes[0].rate is None
+
+
 def test_a_sign_that_the_answer_left_out_is_read_from_the_page(read):
     credit = draw("Net   (£9.00)\nVAT   -£1.80\nTotal   £10.80 CR\nWidget   9.00-")
     without = invoice_answer(

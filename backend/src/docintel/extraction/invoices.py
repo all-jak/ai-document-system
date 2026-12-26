@@ -26,7 +26,7 @@ from docintel.extraction.errors import AiError
 from docintel.extraction.grounding import Grounder
 from docintel.extraction.placing import Place, place_items
 from docintel.extraction.readings import RawInvoice, RawLine, RawTax, Reading
-from docintel.pipeline.layout import Page
+from docintel.pipeline.layout import Box, Page
 
 READ = Task("invoice", prompt("invoice"), InvoiceAnswer)
 
@@ -53,6 +53,7 @@ _LOOKALIKES: dict[str, Lookalike] = {like.value: like for like in Lookalike}
 _SEVERAL = ("tax_rate", "tax")
 """Columns of a line item that may hold more than one value."""
 _MONEY = ("unit_price", "discount", "tax", "amount")
+_RATES = ("discount_rate", "tax_rate")
 
 
 class PartAnswer(BaseModel):
@@ -241,6 +242,9 @@ class _Checked:
     def _tax(self, tax: PrintedTax, amount: Reading) -> RawTax:
         nearby = self._grounder.around(tax.line, by=2)
         rate = self._grounder.find(tax.rate, tax.line, among=nearby) if tax.rate else None
+        if tax.rate and (rate is None or rate.doubt):
+            own = self._grounder.around(tax.line, by=0)
+            rate = self._grounder.rate(tax.rate, own, [amount.box]) or rate
         return RawTax(amount=amount, rate=rate, included=tax.included)
 
     def _lines(self, answer: InvoiceAnswer) -> Iterator[RawLine]:
@@ -260,15 +264,26 @@ class _Checked:
         """What is not printed there is kept apart: a person has to know that it is missing."""
         found: dict[str, Any] = {}
         rejected: dict[str, str] = {}
-        for column, texts in cells.items():
+        taken: list[Box | None] = []
+        # Rates come last. By then it is known which numbers are something else.
+        for column, texts in sorted(cells.items(), key=lambda cell: cell[0] in _RATES):
             among = place.description if column == "description" else place.numbers
             line = among[0] if among else item.line
             readings = []
             for text in texts:
-                reading = self._grounder.find(text, line, amount=column in _MONEY, among=among)
+                reading = self._grounder.find(
+                    text,
+                    line,
+                    numeric=column == "quantity",
+                    amount=column in _MONEY,
+                    among=among,
+                )
+                if column in _RATES and (reading is None or reading.doubt):
+                    reading = self._grounder.rate(text, among, taken) or reading
                 reading = reading or self._seen(text, line)
                 if reading:
                     readings.append(reading)
+                    taken.append(reading.box)
                 else:
                     self._missing.append(f"“{text}” ({column} of a line item, line {item.line})")
                     rejected[column] = " + ".join(filter(None, [rejected.get(column), text]))

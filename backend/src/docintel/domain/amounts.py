@@ -47,6 +47,7 @@ _IS_MONEY = re.compile(r"\d[.,' ]\d{2,3}(?!\d)")
 _BODY = re.compile(r"^(?:\d[\d.,' ]*|[.,]\d+)$")
 _GROUPS_OF_THREE = re.compile(r"^\d{1,3}(?:[.,' ]\d{3})+$")
 _INDIAN_GROUPS = re.compile(r"^\d{1,2}(?:,\d{2})*,\d{3}$")
+_ONE_MARK = re.compile(r"\d{1,3}([.,])\d{3}(?:\1\d{3})*\1\d{2}")
 
 _OPENS = re.compile(rf"\(\s?(?:{_BESIDE}\s?)?$", re.IGNORECASE)
 _CLOSES = re.compile(rf"^\s?(?:{_BESIDE}\s?)?\)", re.IGNORECASE)
@@ -207,6 +208,20 @@ def decimal_mark(texts: Iterable[str]) -> str | None:
     if not votes or votes["."] == votes[","]:
         return None
     return max(votes, key=lambda mark: votes[mark])
+
+
+def parse_with_one_mark(text: str) -> Decimal | None:
+    """An amount with the same mark in front of its thousands and its cents: "1.234.56".
+
+    That is what OCR makes of a blurred one. There is only one way to take it, but nobody prints it
+    like that, so it may be something else altogether.
+    """
+    body, negative = _strip(text) or ("", False)
+    if not _ONE_MARK.fullmatch(body):
+        return None
+    other = "," if body[-3] == "." else "."
+    value = parse_amount(f"{body[:-3]}{other}{body[-2:]}")
+    return -value if value is not None and negative else value
 
 
 def parse_amount(text: str, mark: str | None = None) -> Decimal | None:
