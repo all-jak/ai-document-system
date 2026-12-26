@@ -104,6 +104,9 @@ _PROBLEMS = {
     "tax_mismatch": "The tax doesn't fit its rate",
     "total_mismatch": "Subtotal and tax don't add up to the total",
 }
+_ROWS = ("ledgers", "csv")
+"""Lists that code copies, once the AI model has said what their columns hold. They are so long
+that beside them the invoices it reads one by one would not count."""
 _QUESTIONS = {
     "number": "An invoice number",
     "supplier": "The name of a supplier",
@@ -312,16 +315,18 @@ def _times(results: Json) -> str:
     rows = [
         (
             file["title"],
+            file["ready"]["count"],
             duration(file["ready"]["half"]),
-            duration(file["ready"]["p95"]),
+            duration(file["ready"]["longest"]),
             duration(file["searchable"]["half"]),
         )
         for _, file in _measured(results["latency"]["files"])
     ]
     for _, long in _of_long_files(results, ""):
         took = duration(long["seconds"])
-        rows.append((long["title"], took, "–", duration(long["seconds_until_searchable"])))
-    return table(("File", "Ready: half within", "95 % within", "Searchable: half within"), rows)
+        rows.append((long["title"], 1, took, "–", duration(long["seconds_until_searchable"])))
+    head = ("File", "Measured", "Ready: half within", "Longest", "Searchable: half within")
+    return table(head, rows)
 
 
 def _throughput(results: Json) -> str:
@@ -488,20 +493,22 @@ def _read_in_short(results: Json) -> str:
 def _rest_in_short(results: Json) -> str:
     files, failed, _pages, _lost = _healthy(results)
     odd = results["broken"]["files"]
-    compared = [value for _, value in _measured(results["comparisons"])]
-    compared += [value for _, value in _of_long_files(results, "-against-ledger")]
-    planted, found, false = (
-        sum(one[name] for one in compared) for name in ("planted", "found", "false_alarms")
-    )
+    compared = [
+        *_measured(results["comparisons"]),
+        *_of_long_files(results, "-against-ledger"),
+    ]
+    copied = [value for name, value in compared if name == "csv-against-ledger"]
+    others = [value for name, value in compared if name != "csv-against-ledger"]
     wait = {name: one["ready"]["half"] for name, one in _measured(results["latency"]["files"])}
-    looks = sum((Counter(group.get("looks", {})) for _, group in _read(results)), Counter())
-    wrong = looks["caught"] + looks["slipped_through"]
+    read = [group for name, group in _read(results) if name not in _ROWS]
+    rows_of_ledgers = [group for name, group in _read(results) if name in _ROWS]
     asked = [kind for name, kind in results["search"]["kinds"].items() if name in _QUESTIONS]
     rows = (
         (
             "Invoices with something wrong that were sent to a person",
-            f"{percent(looks['caught'], wrong)} of {wrong:,}",
+            _caught(read),
         ),
+        ("The same for rows of ledgers", _caught(rows_of_ledgers)),
         ("Healthy files processed", f"{percent(files - failed, files)} of {files:,}"),
         ("Healthy files that failed", f"{percent(failed, files)}"),
         (
@@ -517,10 +524,8 @@ def _rest_in_short(results: Json) -> str:
             for name, long in _of_long_files(results, "")
             if name == "pdf"
         ),
-        (
-            "Planted differences found when two files are compared",
-            f"{percent(found, planted)} of {planted:,}, {false} false alarms",
-        ),
+        ("Planted differences found, PDF or scan against another file", _noticed(others)),
+        ("Planted differences found, one ledger against another", _noticed(copied)),
         (
             "Searches with the right invoice first",
             f"{sum(kind['first_right'] for kind in asked)} of "
@@ -528,6 +533,23 @@ def _rest_in_short(results: Json) -> str:
         ),
     )
     return table(("What else was measured", "Result"), rows)
+
+
+def _caught(groups: Iterable[Json]) -> str:
+    looks = sum((Counter(group.get("looks", {})) for group in groups), Counter())
+    wrong = looks["caught"] + looks["slipped_through"]
+    return f"{percent(looks['caught'], wrong)} of {wrong:,}"
+
+
+def _noticed(compared: Iterable[Json]) -> str:
+    counts = sum((Counter(_numbers(one)) for one in compared), Counter())
+    false = counts["false_alarms"]
+    share = percent(counts["found"], counts["planted"])
+    return f"{share} of {counts['planted']:,}, {false} false alarm{'' if false == 1 else 's'}"
+
+
+def _numbers(compared: Json) -> dict[str, int]:
+    return {name: compared[name] for name in ("planted", "found", "false_alarms")}
 
 
 SECTIONS: dict[str, Callable[[Json], str]] = {

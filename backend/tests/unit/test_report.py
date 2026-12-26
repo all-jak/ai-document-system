@@ -214,13 +214,24 @@ def test_the_summary_says_how_many_invoices_were_read_without_any_mistake():
 
 def test_the_summary_says_what_else_was_measured():
     others = rows("summary", everything(), part=1)
-    assert others["Invoices with something wrong that were sent to a person"] == ["100 % of 6"]
+    assert others["Invoices with something wrong that were sent to a person"] == ["100 % of 4"]
+    assert others["The same for rows of ledgers"] == ["100 % of 2"]
     assert others["Broken or unrelated files handled as intended"] == ["1 of 2"]
     assert others["Time for a PDF of 1,000 pages"] == ["3.0 s"]
-    assert others["Planted differences found when two files are compared"] == [
-        "90 % of 30, 3 false alarms"
+    assert others["Planted differences found, PDF or scan against another file"] == [
+        "90 % of 20, 2 false alarms"
+    ]
+    assert others["Planted differences found, one ledger against another"] == [
+        "90 % of 10, 1 false alarm"
     ]
     assert others["Searches with the right invoice first"] == ["20 of 25"]
+
+
+def test_the_times_say_how_many_files_they_come_from():
+    times = rows("times", everything())
+    assert times["File"] == ["Measured", "Ready: half within", "Longest", "Searchable: half within"]
+    assert times["digital"] == ["9", "0.40 s", "0.60 s", "0.40 s"]
+    assert times["Long list"] == ["1", "3.0 s", "–", "4.0 s"]
 
 
 def test_what_a_small_measurement_leaves_out_is_not_in_the_tables():
@@ -229,8 +240,8 @@ def test_what_a_small_measurement_leaves_out_is_not_in_the_tables():
         del some["volume"][name]
     others = rows("summary", some, part=1)
     assert "Time for a PDF of 1,000 pages" not in others
-    assert others["Planted differences found when two files are compared"] == [
-        "90 % of 20, 2 false alarms"
+    assert others["Planted differences found, PDF or scan against another file"] == [
+        "90 % of 10, 1 false alarm"
     ]
     assert "Long PDF" not in rows("times", some)
     assert "Long list" in rows("times", some)
