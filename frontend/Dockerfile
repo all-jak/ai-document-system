@@ -1,5 +1,9 @@
 # syntax=docker/dockerfile:1
 
+# Where this server finds the API. It asks there who is signed in, and sends on what arrives
+# under /api, unless something in front of this server does that.
+ARG API_URL=http://api:8000
+
 FROM node:24-trixie-slim AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
@@ -11,16 +15,17 @@ RUN --mount=type=cache,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store
 
 COPY . .
-# Only used when nothing in front of this server sends /api to the API.
-ARG API_URL=http://api:8000
+ARG API_URL
 RUN API_URL="$API_URL" pnpm build
 
 
 FROM node:24-trixie-slim
+ARG API_URL
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    API_URL="$API_URL"
 WORKDIR /app
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static

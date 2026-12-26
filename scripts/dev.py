@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import suppress
+from http import HTTPStatus
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -199,17 +200,51 @@ def python(*arguments: str) -> list[str]:
     return [sys.executable, "-X", "utf8", *arguments]
 
 
+def docintel(env: dict[str, str], *arguments: str) -> str:
+    """Run the command line tool, and return what it says."""
+    done = subprocess.run(  # noqa: S603
+        python("-m", "docintel.cli", *arguments),
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        check=False,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if done.returncode:
+        raise SystemExit(f"docintel {arguments[0]} did not work:\n{done.stdout}{done.stderr}")
+    return done.stdout
+
+
 def prepare(env: dict[str, str]) -> None:
     """Bring the database up to date and make the accounts."""
-    tool = python("-m", "docintel.cli")
-    commands = [[*tool, "migrate"]]
-    for email, name, role in PEOPLE:
-        commands.append(
-            [*tool, "create-user", email, "--name", name, "--role", role, "--if-missing"]
-        )
+    docintel(env, "migrate")
     env = env | {"DOCINTEL_NEW_PASSWORD": PASSWORD}
-    for command in commands:
-        subprocess.run(command, cwd=BACKEND, env=env, check=True, capture_output=True)  # noqa: S603
+    for email, name, role in PEOPLE:
+        docintel(env, "create-user", email, "--name", name, "--role", role, "--if-missing")
+
+
+def key_for_programs(home: Path, env: dict[str, str], api: str) -> str:
+    """For trying the API. A key is only shown when it is made, so this one is kept."""
+    kept = home / "api-key"
+    if not kept.exists() or not is_accepted(kept.read_text(), api):
+        kept.write_text(docintel(env, "create-key", "Programs on this computer").split()[-1])
+    return kept.read_text()
+
+
+def is_accepted(key: str, api: str) -> bool:
+    """Not every key that was kept is: the database may be another one by now."""
+    question = urllib.request.Request(  # noqa: S310
+        f"{api}/v1/documents?limit=1", headers={"Authorization": f"Bearer {key}"}
+    )
+    try:
+        urllib.request.urlopen(question, timeout=30).close()  # noqa: S310
+    except urllib.error.HTTPError as refused:
+        if refused.code == HTTPStatus.UNAUTHORIZED:
+            return False
+        raise
+    return True
 
 
 def start_web(chosen: argparse.Namespace, stack: Stack) -> None:
@@ -267,6 +302,8 @@ def main() -> None:
         discard(home)
     stack = Stack(home / "logs", chosen.quiet)
     web = f"http://localhost:{chosen.web_port}"
+    # The API describes itself on a page of its own, where one can sign in as well.
+    origins = [web, *(f"http://{name}:{chosen.api_port}" for name in ("127.0.0.1", "localhost"))]
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         given = os.environ
@@ -276,7 +313,7 @@ def main() -> None:
             "DOCINTEL_DATABASE_URL": database,
             "DOCINTEL_REDIS_URL": broker,
             "DOCINTEL_STORAGE_DIR": str(home / "files"),
-            "DOCINTEL_WEB_ORIGINS": given.get("DOCINTEL_WEB_ORIGINS") or json.dumps([web]),
+            "DOCINTEL_WEB_ORIGINS": given.get("DOCINTEL_WEB_ORIGINS") or json.dumps(origins),
             # Nothing here multiplies big matrices, and each thread would reserve memory.
             "OPENBLAS_NUM_THREADS": "1",
             "PYTHONUNBUFFERED": "1",
@@ -295,20 +332,26 @@ def main() -> None:
             stack.start(name, [*worker, "--without-gossip", "--without-mingle"], BACKEND, env)
         schedule = ["beat", "--schedule", str(home / "beat-schedule")]
         stack.start("scheduler", [*celery, *schedule], BACKEND, env)
-        wait_for(f"http://127.0.0.1:{chosen.api_port}/readyz", stack, 60)
+        address = f"http://127.0.0.1:{chosen.api_port}"
+        wait_for(f"{address}/readyz", stack, 60)
+        key = key_for_programs(home, env, address)
         if not chosen.no_web:
             start_web(chosen, stack)
             wait_for(f"{web}/login", stack, 120)
             say("ready", web)
-        say("ready", f"API: http://127.0.0.1:{chosen.api_port}/docs")
+        say("ready", f"API: {address}/docs")
         for email, _, role in PEOPLE:
             say("ready", f"{role}: {email} / {PASSWORD}")
+        say("ready", f"key for other programs: {key}")
         while (name := stack.stopped()) is None:
             time.sleep(0.5)
         raise SystemExit(f"{name} has stopped. See {stack.logs}.")
     except KeyboardInterrupt:
         pass
     finally:
+        # Asking again must not cut this short, or some of the programs would go on running.
+        for request in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(request, signal.SIG_IGN)
         stack.stop()
 
 

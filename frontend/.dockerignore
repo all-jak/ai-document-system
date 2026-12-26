@@ -6,3 +6,6 @@ test-results
 playwright-report
 *.tsbuildinfo
 .env*
+# The build checks the types of every file it is given, and these need what is left out above.
+**/*.test.ts
+**/*.test.tsx

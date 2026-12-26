@@ -73,6 +73,7 @@ def main() -> None:
     account = {"email": os.environ["SMOKE_EMAIL"], "password": os.environ["SMOKE_PASSWORD"]}
     browser.post("/api/v1/auth/login", json.dumps(account).encode(), "application/json")
     check("a person can sign in", browser.get("/api/v1/auth/me")["email"] == account["email"])
+    check("the web app shows them their inbox", account["email"].encode() in browser.get("/"))
 
     line = uuid.uuid4().hex
     head = f'Content-Disposition: form-data; name="files"; filename="{SAMPLE.name}"'
