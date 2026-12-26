@@ -3,7 +3,7 @@
 AI Doc System reads invoices, receipts and ledgers, checks what they say, compares them with each other, and asks a person only where something is wrong or unclear. It takes PDF, JPG, PNG, TIFF, XLSX, XLS and CSV files, from a photographed till receipt to a PDF of 1,000 pages.
 
 - **Reads** digital PDFs directly and scans or photos with OCR. A file may hold many invoices, a workbook many sheets.
-- **Extracts** number, date, supplier, customer, currency, subtotal, discount, shipping, tax, total and line items with an AI model, from whichever provider you choose. Every value is looked up on the page and points at its place there. What isn't printed is left empty and reported, never guessed.
+- **Extracts** number, date, supplier, customer, currency, subtotal, discount, shipping, tax, total and line items with an AI model, from whichever provider you choose. Every value is looked up on the page and points at its place there. What can't be found is left empty and reported, never guessed. Only on a scan, where the OCR may have missed it, is it kept, and marked for a person to compare with the picture.
 - **Checks** missing values, every sum, and duplicates. Whatever is wrong or hard to read goes to a review queue, where it can be corrected beside the page.
 - **Compares** PDFs with PDFs and PDFs with Excel or CSV ledgers, and lists what is missing or different.
 - **Finds** invoices by number, amount, words or meaning.
@@ -17,6 +17,8 @@ AI Doc System reads invoices, receipts and ledgers, checks what they say, compar
 <!-- end: summary -->
 
 How it is measured, on what data, and what went wrong is in the [evaluation report](docs/evaluation-report.md).
+
+How long everything but the AI model takes is known already: 1 min 19 s for a PDF of 1,014 pages, for example. The [test results](docs/test-results.md#how-long-it-takes-without-the-ai-model) have more.
 
 ## Start it
 
@@ -82,7 +84,7 @@ cd frontend && pnpm install && cd ..
 uv run --project backend python scripts/dev.py
 ```
 
-The script prints the address and three accounts (admin, reviewer, viewer) when everything runs. The first start downloads the language model for the search, about 240 MB. On Windows, unpack a [build of Redis](https://github.com/redis-windows/redis-windows/releases) into `.local/redis`.
+When everything runs, the script prints the address, three accounts (admin, reviewer, viewer) and a key for [other programs](#the-api). The first start downloads the language model for the search, about 240 MB. On Windows, unpack a [build of Redis](https://github.com/redis-windows/redis-windows/releases) into `.local/redis`.
 
 ### Try it
 
@@ -90,10 +92,11 @@ Drop the files from [samples/](samples) into the inbox. Everything in them is ma
 
 | File | What to look at |
 |---|---|
+| `single-invoice.pdf` | The simplest case, one invoice. A good first try of a new AI model |
 | `invoice-batch.pdf` | Twelve invoices in one file, three with sums that don't add up |
 | `scanned-invoice.pdf`, `scan-without-number.tiff`, `photo-of-receipt.jpg` | Scans, one with a wrong total and one without a number, and a bad photo |
 | `rechnung.pdf`, `gst-invoice.png` | A German invoice with "1.234,56 €", and an Indian one with two taxes |
-| `invoice-batch.pdf` and `purchase-ledger.xlsx` | Compare these under *Cross-check*: a PDF against a ledger |
+| `invoice-batch.pdf` and `purchase-ledger.xlsx` | Compare these under *Cross-check*: a PDF against a ledger. A side can also be all files with a word in their name |
 | `invoice-batch.pdf` and `supplier-copies.pdf` | The same, a PDF against a PDF. The copies are recognised as duplicates. One press compares both files, another sets all copies aside |
 | `sent-twice.pdf` | An invoice that came before |
 | `damaged.pdf` | A file that can't be opened, and what people are told about it |
@@ -149,6 +152,8 @@ curl https://ai-doc-system.example.com/v1/documents -H "Authorization: Bearer $K
 curl https://ai-doc-system.example.com/v1/documents/$ID/records -H "Authorization: Bearer $KEY"
 ```
 
+Without Docker, the start script prints a key, and the address is `http://127.0.0.1:8000`. At `/docs` below either address, everything can be tried in the browser.
+
 | Path | For |
 |---|---|
 | `POST /v1/documents` | Uploading up to 100 files at once |
@@ -158,11 +163,11 @@ curl https://ai-doc-system.example.com/v1/documents/$ID/records -H "Authorizatio
 | `POST /v1/documents/{id}/reprocess`, `POST /v1/jobs/{id}/retry` | Trying again |
 | `POST /v1/documents/{id}/copies` | Setting all copies in a file aside, or opening them again |
 | `GET /v1/search` | Searching, with filters |
-| `POST /v1/comparisons` | Comparing two sets of files |
+| `POST /v1/comparisons` | Comparing two sets of files, up to 5,000 on each side |
 
 ## Settings
 
-Every setting is an environment variable with the prefix `DOCINTEL_`. These are the ones most likely to matter, [settings.py](backend/src/docintel/settings.py) has all of them.
+Every setting is an environment variable with the prefix `DOCINTEL_`, and can be written into `.env` instead. These are the ones most likely to matter. [settings.py](backend/src/docintel/settings.py) has all of them, and [compose.yaml](compose.yaml) says which ones reach the containers.
 
 | Variable | Default | |
 |---|---|---|
@@ -183,8 +188,8 @@ In Docker, `PAGE_WORKERS`, `INVOICE_WORKERS` and `SEARCH_WORKERS` in `.env` say 
 No test asks a real AI model, so they cost nothing. A stand-in gives prepared answers.
 
 ```sh
-scripts/test_backend.sh          # checks and unit tests, no services needed
-scripts/test_backend.sh all      # and everything that needs PostgreSQL and Redis
+bash scripts/test_backend.sh        # checks and unit tests, no services needed
+bash scripts/test_backend.sh all    # and everything that needs PostgreSQL and Redis
 
 cd frontend
 pnpm lint && pnpm types && pnpm test
@@ -200,6 +205,8 @@ To measure again what the evaluation report says, see its [last section](docs/ev
 
 - **No real AI model has read a document yet.** There was no key for one while this was made. Everything around the model is tested, but how well it reads has not been measured, and the walkthrough has not been recorded. Both take nothing but a key.
 - **The Docker images have not been built yet.** There was no Docker on the computer this was made on. The same services ran there without containers, in production mode and behind the same proxy, and passed the smoke test above.
+- **One invoice is read on each page.** If there are more, such as receipts that were scanned side by side, the others are named, and a person can type them in.
+- **A row of a ledger is only a duplicate within its own ledger.** The same entry in the ledgers of two months isn't reported, as it isn't paid because of that. A cross-check of the two finds it.
 - **No handwriting, for certain.** The OCR models are made for print. What only the AI model can make out in the picture is marked for a person to compare.
 - **On bad photos single digits can get lost.** They are marked for a person to look at, not filled in.
 - **Search by meaning uses a small model** that runs without a GPU. It finds most things in other words or another language, but not all.

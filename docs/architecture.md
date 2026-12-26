@@ -10,7 +10,7 @@ The system takes over the retyping, the arithmetic and the comparison. People ke
 
 ## Principles
 
-1. **Nothing is invented.** Every extracted value points at the text it came from. A value that is not printed in the document is withheld and reported, never shown as fact.
+1. **Nothing is invented.** Every extracted value points at the text it came from. A value that can't be found there is withheld and reported, never shown as fact. Only on a scan, where the OCR may have missed it, is it shown, and then marked for a person to compare with the picture.
 2. **The model reads, the code calculates.** An AI model finds the values and copies them exactly as printed. Turning them into amounts and dates, and all arithmetic, happens in ordinary tested code.
 3. **A failure stays small.** One bad page does not fail a file of 1,000 pages. One bad file does not fail an upload.
 4. **The same checks everywhere.** The same validation code runs after extraction, after a correction by a person, and in the evaluation.
@@ -75,7 +75,11 @@ Spreadsheets take a shorter way. The AI model looks at a part of each sheet and 
 
 **Text layer first.** A digital PDF already contains its text with exact positions, so OCR is used only where the text is missing or garbled, or where the page is a scan. Many scanners store what they recognised in invisible letters behind the picture. That text is ignored and the picture read again, because nobody can see how sure the scanner was. A digital page takes milliseconds, a scanned one seconds.
 
-**Only what can be seen.** A PDF can hold text that nobody notices: white on white, covered by something else, beside the page, or too small to read. Whoever pays an invoice goes by what is printed, so such text must not be read either. There are too many ways to hide text to look for each of them. Instead, every page is drawn with and without its text, and what makes no difference is left out. What was typed into a form, or written on the page later, is read like the rest.
+**Pictures on a digital page.** A letterhead may be a picture, and an invoice may have been pasted into a letter as a scan. So each picture on a page is cut out and goes through the OCR as well, and its words are put where they stand among the others. A letterhead that is on every page is only read once. If most of a page comes from a picture, it counts as a scan. What is drawn with lines and curves, as some logos are, is not read.
+
+**Blank, or illegible.** A page on which nothing can be made out may be the back of the one before, or an invoice that was photographed too badly. The amount of ink tells them apart: a page that is full of print but gives no words is reported, and nobody takes it for a blank one.
+
+**Only what can be seen.** A PDF can hold text that nobody notices: white on white, covered by something else, beside the page, or too small to read. Whoever pays an invoice goes by what is printed, so such text must not be read either. There are too many ways to hide text to look for each of them. Instead, every page is drawn with and without its text, and what makes no difference is left out. What was typed into a form, or written on the page later, is read like the rest. In a workbook, hidden sheets, rows and columns are read as well.
 
 **RapidOCR (PP-OCR models on ONNX Runtime).** It installs from PyPI together with its models, needs neither a GPU nor a system package, and returns the position and certainty of each line. Tesseract would need a system package, and PaddleOCR brings a deep learning framework to run the same models. Neither was measured here.
 
@@ -84,6 +88,8 @@ Spreadsheets take a shorter way. The AI model looks at a part of each sheet and 
 **Stamps and watermarks.** Words that stand at an angle, or that are much larger than the text they cross, are kept apart from it. A "PAID" across the page can't break up the amounts below it, and it is never taken for the supplier.
 
 **pypdfium2 for PDFs.** PDFium is the engine in Chrome, so it copes with the files that suppliers really send. Its licence is permissive. PyMuPDF is AGPL, which a company would have to buy out of.
+
+**calamine for spreadsheets.** It opens XLSX as well as XLS, which openpyxl doesn't, and reads 20,000 rows in 0.2 s, where openpyxl takes 1.9 s. The assignment also names pandas. That makes a table with one type for each column out of everything, but an invoice laid out in a sheet is no table, and the invoice number 00123 must not become 123.
 
 **Batches.** A PDF of 1,000 pages is split into batches that run in parallel on however many workers there are. Each batch opens only its own pages, and its results are stored under document and page number, so a repeated batch overwrites its own pages and nothing else.
 
@@ -103,7 +109,7 @@ A file with a single page skips the first question. Pages that hold something el
 
 An answer has to follow a schema. If it doesn't, or if it contradicts itself, such as a page that goes on with a document of another number, the model is told what is wrong and asked again, up to twice. Then it passes through three steps:
 
-1. **Grounding.** Each value is looked up on the page, first on the line that the model named. The values of a line item have to stand on lines that belong to no other item, so a price can't slip in from the item above. If a value isn't there, the model gets one chance to correct itself. What still can't be found is rejected, and a person is told what was suggested. On a scan, the model may have read better than the OCR: what differs from the recognised text by a letter, or stands in the picture only, is kept but marked for a person. This step is also what makes instructions hidden in a document harmless: the model has no tools, and whatever it is talked into saying has to be printed on the page.
+1. **Grounding.** Each value is looked up on the page, first on the line that the model named. The values of a line item have to stand on lines that belong to no other item, so a price can't slip in from the item above. If a value isn't there, the model gets one chance to correct itself. What still can't be found is rejected, and a person is told what was suggested. On a scan, the model may have read better than the OCR: what differs from the recognised text by a letter, or stands in the picture only, is kept but marked for a person. A number of which only the marks differ is kept too, and is certain as soon as a sum proves it, because OCR takes commas for dots in a blurred picture. This step is also what makes instructions hidden in a document harmless: the model has no tools, and whatever it is talked into saying has to be printed on the page, or is marked for a person if the page is a scan.
 2. **Interpreting.** "1.234,50 €" and "3 April 2026" become an amount and a date. How a document writes its numbers is decided once for the whole document, from all of its amounts.
 3. **Certainty.** A value is certain if the page is legible or if the arithmetic proves it: an amount that fits into a sum was read correctly, however faint the print. Otherwise it is marked as uncertain and a person is asked. The same goes for everything that the model itself has doubts about, and people see the reason it gave.
 
@@ -116,6 +122,7 @@ The same characters mean different things on different invoices. Some of it the 
 | `1.234` | A thousand and more, or a little over one | The other amounts, and the currency: yen have no decimals, Kuwaiti dinars have three |
 | `03/04/2026` | 3 April or 4 March | The other dates, or the model |
 | `$` | Dollars of the US, Canada, Australia and others | The model |
+| `10.526.70` on a photo | 10,526.70 with a comma that OCR took for a dot, or no amount at all | The sums |
 | `- 104.99` | A minus, or a dash after the label | How close the dash stands |
 | `120.00` in a line | With or without tax | The sums: whichever of the two adds up |
 
@@ -136,7 +143,7 @@ What it has answered is stored at once, also about each part of a long invoice, 
 
 A provider that is busy is asked again after a pause, first within the job and then by putting the job back in line, for as long as the provider asks for. The invoice that failed goes behind the others, in case it is the only one with a problem. After four failures in a row a job is given up. As long as it gets on, it goes on, so an account that may ask only a few questions per minute takes longer, but gets there.
 
-A key that isn't accepted or an account without credit ends the work at once, with a message that says so: the next question would get the same answer.
+A key that isn't accepted or an account without credit ends the work at once, with a message that says so: the next question would get the same answer. The invoices that were read until then are checked and kept like any others.
 
 ## What a person has to look at
 
@@ -145,8 +152,9 @@ A key that isn't accepted or an account without credit ends the work at once, wi
 | Number, date, supplier or total is missing | Customer or currency is missing | A poor scan whose values are all certain |
 | Lines, subtotal, tax and total don't add up | An unusual or suspiciously low tax, a date in the future | A subtotal or tax that isn't printed, if the rest explains the total |
 | The tax doesn't fit its rate | Rows of a list that state different totals for an invoice | A value for which a list has no column |
-| The number exists already for this supplier | The same supplier, date and total under another number | |
-| Pages could not be read, or the AI model gave no answer | A value that is hard to read, or that could mean two things | |
+| The number exists already for this supplier | The same date and total as another invoice, and the same supplier or number | |
+| Pages could not be read, or the AI model gave no answer | Pages with something on them that can't be made out | |
+| | A value that is hard to read, or that could mean two things | |
 | | Something that only looks like an invoice, such as a quotation | |
 | | A second document on the same page, which was not read | |
 
@@ -161,11 +169,21 @@ Correct invoices are laid out in many ways, and a check that knows only one of t
 
 The reading that leaves the least unexplained counts, for all sums that a value belongs to. Something charged twice therefore still shows.
 
+**The same supplier** is not always written the same way. Case, accents and the legal form don't count, and a letter may differ. "Oakline" may be short for "Oakline Paper Ltd", or another company of the same group, so a shortened name only makes a duplicate if the total or the date agrees too.
+
 ## Cross-checks
 
-Two sets of files are compared, PDF with PDF or PDF with spreadsheet. Invoices are paired in this order: same number, nearly the same number, same total and date, and finally supplier, date and total if a number is missing. Then every field that both sides state is compared:
+Two sets of files are compared, PDF with PDF or PDF with spreadsheet, with up to 5,000 files and 25,000 invoices on each side. Invoices are paired in this order:
+
+1. **The same number**, whether it is written with dashes or without, or with an O for a zero.
+2. **A number without its beginning**, such as "815" for "RE-2026-0815", if two of supplier, date and total agree. Ledgers leave out what all numbers have in common, and Excel takes away zeros.
+3. **Nearly the same number**, for the same supplier, date and total.
+4. **The same supplier, date and total**, if a number is missing or altogether different.
+
+A shared number is not enough if both the supplier and the total disagree. Then every field that both sides state is compared:
 
 - **Amounts are equal if they are equal to the cent**, or to whatever the smallest unit of their currency is. A spreadsheet often holds 104.988 where it shows 104.99.
+- **A shorter name or number is no difference**, as long as it fits the longer one. "Oakline" on one side is equal to "Oakline Paper Ltd" on the other.
 - **Nothing is called equal without an amount.** What only one side states is listed as not compared. The exception is the total: where one side should name one and doesn't, that is a difference.
 - **Credit notes count as negative.** One that was booked as an ordinary invoice shows up, even though the figures are the same.
 
@@ -188,6 +206,8 @@ What made search by meaning good enough was mostly what gets a vector:
 - **One vector for each article**, not one for each invoice or page. The vector of a whole page is an average of names, numbers and goods, which is close to nothing. On the development data, the share of right hits among the first ten rose from 72 % to 92 % compared with one vector for all goods of an invoice.
 - **Each distinct text once.** Companies buy the same things again and again, and an index full of equal vectors loses the rare ones. Of 200 articles that existed only once among 10,200 vectors, 13 could not be found when 40 others had 250 copies each, and none could when 4 others had 2,500 copies each. Now that every text is stored once, all 200 are found among 100,000 invoices, half of them within 24 ms.
 - **A floor and a distance from the best.** Hits below a similarity of 0.35, or more than 0.1 behind the best one, are not shown. Nothing found is a better answer than ten wrong invoices.
+
+**If the model for the meaning can't be loaded**, everything else goes on. Documents are found by their words, and their history says that the meaning is missing.
 
 **Speed.** In an archive of 100,000 invoices, half of the searches for a number take 11 ms, and for a supplier's name 37 ms. A word that is on every invoice is the slowest, at up to 0.4 s. Filters change little, for two reasons:
 
@@ -232,7 +252,7 @@ Next.js with React. Pages are rendered for each request because every response c
 |---|---|
 | Disguised or hostile files | Extension and signature have to agree. Limits for size, pages, pixels and unpacked size. Stored under random names, served as attachments with `nosniff` |
 | Pages made to keep a worker busy | At most 200,000 characters on a page, a time limit for every job, and tests that attack each text pattern with hostile input |
-| Instructions hidden in a document | Text that can't be seen on the page is not read. The model has no tools, its answer is bound to a schema, and every value has to be printed on the page |
+| Instructions hidden in a document | Text on a page that can't be seen is not read. The model has no tools, and its answer is bound to a schema. A value that isn't in the text of the page is rejected, or marked for a person if the page is a scan |
 | Stolen sessions | Opaque tokens in `HttpOnly` cookies, stored only as hashes, revocable at any time. Nothing in browser storage |
 | Requests from other sites | `SameSite` cookies and a check of the origin on every request that changes something |
 | Injected scripts | Content security policy with nonces, and no HTML from the server in any answer |
