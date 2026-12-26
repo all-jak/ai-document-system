@@ -17,7 +17,7 @@ from itertools import chain
 from pydantic import BaseModel
 
 from docintel.domain.currency import minor_unit
-from docintel.domain.identity import company_similarity, is_same_name, number_key
+from docintel.domain.identity import company_similarity, is_same_name, is_shortened, number_key
 from docintel.domain.invoice import (
     LINE_COLUMNS,
     DocumentType,
@@ -174,15 +174,16 @@ def _check_kind(invoice: Invoice) -> Iterator[Issue]:
         )
     if others := [f"“{name}”" for name in invoice.other_documents]:
         if len(others) == 1:
-            there_is, was, it = "is another document", "was", "it as a file of its own"
+            there_is, was = "is another document", "was"
+            what_to_do = "Type it in, or upload it as a file of its own."
         else:
-            there_is = f"are {len(others)} more documents"
-            was, it = "were", "them as files of their own"
+            there_is, was = f"are {len(others)} more documents", "were"
+            what_to_do = "Type them in, or upload them as files of their own."
         yield Issue(
             code="other_documents",
             severity=Severity.WARNING,
             message=f"There {there_is} on the page that {was} not read: {listing(others)}. "
-            f"Please upload {it}.",
+            f"{what_to_do}",
         )
 
 
@@ -623,34 +624,46 @@ def _check_duplicates(invoice: Invoice, known: Sequence[KnownInvoice]) -> Iterat
         return
     similar = next((other for other in known if _looks_like(invoice, other)), None)
     if similar:
+        if _same_number(invoice, similar):
+            what = "number, date and total, but the supplier is"
+            instead = similar.supplier_name
+        else:
+            what = "supplier, date and total under the number"
+            instead = similar.invoice_number or "(none)"
         yield Issue(
             code="possible_duplicate",
             severity=Severity.WARNING,
             field="invoice_number",
-            message=f"{similar.label} has the same supplier, date and total "
-            f"under the number {similar.invoice_number or '(none)'}.",
+            message=f"{similar.label} has the same {what} {instead}.",
             related_record_id=similar.record_id,
         )
 
 
-def _same_supplier(invoice: Invoice, other: KnownInvoice) -> bool:
-    return company_similarity(invoice.supplier_name.value, other.supplier_name) >= SAME_COMPANY
+def _same_number(invoice: Invoice, other: KnownInvoice) -> bool:
+    key = number_key(invoice.invoice_number.value)
+    return key is not None and key == number_key(other.invoice_number)
 
 
 def _is_same_invoice(invoice: Invoice, other: KnownInvoice) -> bool:
-    key = number_key(invoice.invoice_number.value)
-    if key is None or key != number_key(other.invoice_number):
+    if not _same_number(invoice, other):
         return False
-    if invoice.supplier_name.value and other.supplier_name:
-        return _same_supplier(invoice, other)
-    return invoice.total.value is not None and invoice.total.value == other.total
+    names = invoice.supplier_name.value, other.supplier_name
+    if company_similarity(*names) >= SAME_COMPANY:
+        return True
+    # A name that is missing, or shorter on one of the two, may be that of another company.
+    same_total = other.total is not None and invoice.total.value == other.total
+    same_date = other.invoice_date is not None and invoice.invoice_date.value == other.invoice_date
+    return same_total if not all(names) else is_shortened(*names) and (same_total or same_date)
 
 
 def _looks_like(invoice: Invoice, other: KnownInvoice) -> bool:
+    if None in (other.total, other.invoice_date):
+        return False
+    if (invoice.total.value, invoice.invoice_date.value) != (other.total, other.invoice_date):
+        return False
+    names = invoice.supplier_name.value, other.supplier_name
     return (
-        invoice.total.value is not None
-        and invoice.total.value == other.total
-        and invoice.invoice_date.value is not None
-        and invoice.invoice_date.value == other.invoice_date
-        and _same_supplier(invoice, other)
+        company_similarity(*names) >= SAME_COMPANY
+        or is_shortened(*names)
+        or _same_number(invoice, other)
     )

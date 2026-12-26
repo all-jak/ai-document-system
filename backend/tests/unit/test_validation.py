@@ -781,13 +781,13 @@ def test_what_only_looks_like_an_invoice_is_sent_to_a_person(like, message):
     [
         (
             ["INV-2"],
-            "There is another document on the page that was not read: “INV-2”. Please upload it as "
-            "a file of its own.",
+            "There is another document on the page that was not read: “INV-2”. Type it in, or "
+            "upload it as a file of its own.",
         ),
         (
             ["INV-2", "Corner Café, 4.20"],
             "There are 2 more documents on the page that were not read: “INV-2” and “Corner Café, "
-            "4.20”. Please upload them as files of their own.",
+            "4.20”. Type them in, or upload them as files of their own.",
         ),
     ],
 )
@@ -909,6 +909,33 @@ def test_same_supplier_date_and_total_under_another_number_is_suspicious():
     issues = check(invoice(), [known(invoice_number="INV-1001-B")])
     assert codes(issues) == {("possible_duplicate", "invoice_number")}
     assert issues[0].severity is Severity.WARNING
+
+
+@pytest.mark.parametrize("agrees", ["total", "invoice_date"])
+def test_a_shorter_name_on_one_copy_does_not_hide_a_duplicate(agrees):
+    others = {"total": Decimal("99.00"), "invoice_date": date(2026, 1, 1)}
+    del others[agrees]
+    issues = check(invoice(), [known(supplier_name="Acme", **others)])
+    assert codes(issues) == {("duplicate_invoice", "invoice_number")}
+
+
+def test_a_shorter_name_is_not_enough_if_nothing_else_agrees():
+    other = known(supplier_name="Acme", total=Decimal("99.00"), invoice_date=date(2026, 1, 1))
+    assert check(invoice(), [other]) == []
+
+
+def test_a_shorter_name_with_the_same_date_and_total_is_suspicious():
+    issues = check(invoice(), [known(supplier_name="Acme", invoice_number="INV-7")])
+    assert codes(issues) == {("possible_duplicate", "invoice_number")}
+
+
+def test_the_same_number_date_and_total_under_another_name_are_suspicious():
+    """One copy may show the brand, and the other one the company behind it."""
+    issues = check(invoice(), [known(supplier_name="Initech Inc")])
+    assert codes(issues) == {("possible_duplicate", "invoice_number")}
+    assert issues[0].message == (
+        "march.pdf has the same number, date and total, but the supplier is Initech Inc."
+    )
 
 
 def test_a_recurring_invoice_is_not_a_duplicate():

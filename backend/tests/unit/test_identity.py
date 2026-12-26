@@ -4,7 +4,9 @@ from docintel.domain.identity import (
     LONGEST_KEY,
     company_key,
     company_similarity,
+    is_cut_short,
     is_same_name,
+    is_shortened,
     loose_number_key,
     number_key,
 )
@@ -102,3 +104,58 @@ def test_another_legal_form_is_another_company(left, right):
 )
 def test_different_companies_are_not_confused(left, right):
     assert company_similarity(left, right) < 0.75
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("Oakline", "Oakline Office Supplies GmbH & Co. KG"),
+        ("Telekom", "Deutsche Telekom AG"),
+        ("Acme Trading Ltd", "Acme Paper and Trading"),
+    ],
+)
+def test_a_name_may_lack_words_of_the_other_one(one, other):
+    assert is_shortened(one, other)
+    assert is_shortened(other, one)
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [("Acme", "Acme Ltd"), ("Acme Paper", "Acme Tools"), ("Acme", None), (None, None), ("", "")],
+)
+def test_a_name_is_not_shortened_if_no_word_is_missing(one, other):
+    assert not is_shortened(one, other)
+    assert not is_shortened(other, one)
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("12345", "00012345"),
+        ("10045", "INV-10045"),
+        ("10045", "INV10045"),
+        ("815", "RE-2026-0815"),
+        ("inv 7", "INV-0007"),
+    ],
+)
+def test_a_number_may_lack_its_beginning(one, other):
+    assert is_cut_short(one, other)
+    assert is_cut_short(other, one)
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("5", "INV-1005"),
+        ("815/2026", "2026/0815"),
+        ("10045", "10045-A"),
+        ("A", "10045-A"),
+        ("INV-1001", "INV-1002"),
+        ("10045", None),
+        (None, None),
+        ("", ""),
+    ],
+)
+def test_other_numbers_are_not_cut_short(one, other):
+    assert not is_cut_short(one, other)
+    assert not is_cut_short(other, one)

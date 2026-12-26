@@ -85,6 +85,7 @@ _LEGAL_FORMS = frozenset(
 )
 _AT_THE_END = frozenset({"asa", "eg", "ek", "ev", "na", "se"})
 """Legal forms that are also ordinary words or initials in front of a name."""
+_PARTS = re.compile(r"[^\W\d_]+|\d+")
 _INITIALS = re.compile(r"\b(?:\w\.){2,}\w?|\b(?:\w\. ){1,3}\w\.$|\b[a-z][./][a-z](?=\.?$)", re.I)
 """A legal form in single letters: "s.r.l.", "S. A.", "A/S"."""
 
@@ -104,6 +105,21 @@ def loose_number_key(number: str | None) -> str | None:
     """Like :func:`number_key`, with characters that OCR confuses folded together."""
     key = number_key(number)
     return key.translate(_LOOKALIKES) if key else None
+
+
+def number_parts(number: str | None) -> list[str]:
+    """The words and the numbers in an invoice number, without the zeros in front of them."""
+    return [part.lstrip("0") or "0" for part in _PARTS.findall(_plain(number or "").upper())]
+
+
+def is_cut_short(one: str | None, other: str | None) -> bool:
+    """Whether two numbers may be the same one, written without its beginning: "815" for
+    "RE-2026-0815" or "12345" for "0012345".
+
+    Ledgers leave out what all numbers have in common, and Excel takes away zeros.
+    """
+    fewer, more = sorted((number_parts(one), number_parts(other)), key=len)
+    return any(part.isdigit() for part in fewer) and more[len(more) - len(fewer) :] == fewer
 
 
 def _join_initials(name: str) -> str:
@@ -134,6 +150,12 @@ def company_similarity(left: str | None, right: str | None) -> float:
     if not left_key or not right_key:
         return 0.0
     return max(fuzz.ratio(left_key, right_key), fuzz.token_sort_ratio(left_key, right_key)) / 100
+
+
+def is_shortened(one: str | None, other: str | None) -> bool:
+    """Whether one of two names lacks words of the other: "Oakline" for "Oakline Paper Ltd"."""
+    fewer, more = sorted(({*(company_key(name) or "").split()} for name in (one, other)), key=len)
+    return bool(fewer) and fewer < more
 
 
 def is_same_name(left: str | None, right: str | None) -> bool:

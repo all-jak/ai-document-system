@@ -60,6 +60,56 @@ def test_a_shared_number_from_different_suppliers_is_not_a_match():
     assert {p.status for p in result.pairs} == {PairStatus.LEFT_ONLY, PairStatus.RIGHT_ONLY}
 
 
+def test_a_shorter_name_is_neither_a_conflict_nor_a_difference():
+    full = entry("a", supplier_name="Oakline Office Supplies GmbH & Co. KG")
+    short = entry("b", supplier_name="Oakline", customer_name="Globex", total=Decimal("101.00"))
+    pair = only(reconcile([full], [short]))
+    assert pair.matched_on == "invoice number"
+    assert [d.field for d in pair.differences] == ["total"]
+
+
+@pytest.mark.parametrize(
+    ("ours", "theirs"),
+    [("INV-10045", "10045"), ("00012345", "12345"), ("RE-2026-0815", "815")],
+)
+class TestNumbersThatLackTheirBeginning:
+    """Ledgers leave out what all numbers begin with, and Excel takes away zeros."""
+
+    def test_they_are_the_same_number(self, ours, theirs):
+        one, other = entry("a", invoice_number=ours), entry("b", invoice_number=theirs)
+        pair = only(reconcile([one], [other]))
+        assert pair.status is PairStatus.MATCHED
+        assert pair.matched_on == "similar invoice number"
+
+    @pytest.mark.parametrize(
+        ("field", "wrong"), [("total", Decimal("101.00")), ("invoice_date", date(2026, 3, 15))]
+    )
+    def test_a_wrong_value_is_a_difference_of_the_same_invoice(self, ours, theirs, field, wrong):
+        other = entry("b", invoice_number=theirs, **{field: wrong})
+        pair = only(reconcile([entry("a", invoice_number=ours)], [other]))
+        assert [d.field for d in pair.differences] == [field]
+
+    def test_too_little_in_common_is_not_enough(self, ours, theirs):
+        other = entry(
+            "b", invoice_number=theirs, total=Decimal("7.00"), invoice_date=date(2026, 1, 1)
+        )
+        result = reconcile([entry("a", invoice_number=ours)], [other])
+        assert {p.status for p in result.pairs} == {PairStatus.LEFT_ONLY, PairStatus.RIGHT_ONLY}
+
+
+def test_an_invoice_booked_under_another_number_is_found_and_the_number_shown():
+    booked = entry("b", invoice_number="815/2026")
+    pair = only(reconcile([entry("a", invoice_number="2026/0815")], [booked]))
+    assert pair.matched_on == "supplier, date and total"
+    assert [d.field for d in pair.differences] == ["invoice_number"]
+
+
+def test_an_entry_without_a_number_fits_better_than_one_with_another():
+    other, without = entry("b", invoice_number="X-9"), entry("c", invoice_number=None)
+    result = reconcile([entry("a")], [other, without])
+    assert [(p.left_id, p.right_id) for p in result.pairs] == [("a", "c"), (None, "b")]
+
+
 def test_fields_a_ledger_does_not_have_are_not_differences():
     ledger = entry("b", customer_name=None, subtotal=None, tax=None)
     pair = only(reconcile([entry("a")], [ledger]))

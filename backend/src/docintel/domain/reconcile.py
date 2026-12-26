@@ -24,8 +24,11 @@ from docintel.domain.currency import minor_unit
 from docintel.domain.identity import (
     company_key,
     company_similarity,
+    is_cut_short,
+    is_shortened,
     loose_number_key,
     number_key,
+    number_parts,
 )
 from docintel.domain.invoice import LineItem
 from docintel.domain.validation import SAME_COMPANY, plain_amount
@@ -152,8 +155,10 @@ def reconcile(left: Sequence[Entry], right: Sequence[Entry]) -> Reconciliation:
     passes: list[tuple[str, KeyOf, Accepts]] = [
         ("invoice number", lambda e: number_key(e.invoice_number), _not_in_conflict),
         ("similar invoice number", lambda e: loose_number_key(e.invoice_number), _not_in_conflict),
+        ("similar invoice number", _last_digits, _lacks_its_beginning),
         ("similar invoice number", lambda e: (e.in_cents[0], e.invoice_date), _has_similar_number),
-        ("supplier, date and total", _supplier_date_total, _numbers_do_not_disagree),
+        ("supplier, date and total", _supplier_date_total, _lacks_its_number),
+        ("supplier, date and total", _supplier_date_total, _same_supplier),
     ]
     open_left = {entry.id: entry for entry in left}
     open_right = {entry.id: entry for entry in right}
@@ -277,9 +282,34 @@ def _agreement(left: Entry, right: Entry) -> float:
 def _not_in_conflict(left: Entry, right: Entry) -> bool:
     """A shared number is not enough when both supplier and total disagree."""
     same_total = left.in_cents[0] == right.in_cents[0]
-    if not left.supplier_name or not right.supplier_name or same_total:
+    names = left.supplier_name, right.supplier_name
+    if not all(names) or same_total:
         return True
-    return company_similarity(left.supplier_name, right.supplier_name) >= CONFLICTING_COMPANY
+    return company_similarity(*names) >= CONFLICTING_COMPANY or is_shortened(*names)
+
+
+def _same_supplier(left: Entry, right: Entry) -> bool:
+    return _is_same_company(left.supplier_name, right.supplier_name)
+
+
+def _is_same_company(one: str | None, other: str | None) -> bool:
+    return company_similarity(one, other) >= SAME_COMPANY or is_shortened(one, other)
+
+
+def _last_digits(entry: Entry) -> str | None:
+    parts = number_parts(entry.invoice_number)
+    return next((part for part in reversed(parts) if part.isdigit()), None)
+
+
+def _lacks_its_beginning(left: Entry, right: Entry) -> bool:
+    """What is left of a number is on many invoices, so two of the other values have to agree."""
+    ours, theirs = ((entry.in_cents[0], entry.invoice_date) for entry in (left, right))
+    agree = [one is not None and one == other for one, other in zip(ours, theirs, strict=True)]
+    return (
+        is_cut_short(left.invoice_number, right.invoice_number)
+        and _not_in_conflict(left, right)
+        and sum([_same_supplier(left, right), *agree]) >= 2
+    )
 
 
 def _has_similar_number(left: Entry, right: Entry) -> bool:
@@ -289,7 +319,7 @@ def _has_similar_number(left: Entry, right: Entry) -> bool:
         and other
         and fuzz.ratio(one, other) >= SIMILAR_NUMBER
         and _not_in_conflict(left, right)
-        and company_similarity(left.supplier_name, right.supplier_name) >= SAME_COMPANY
+        and _same_supplier(left, right)
     )
 
 
@@ -299,11 +329,9 @@ def _supplier_date_total(entry: Entry) -> Hashable | None:
     return (entry.in_cents[0], entry.invoice_date)
 
 
-def _numbers_do_not_disagree(left: Entry, right: Entry) -> bool:
-    one, other = number_key(left.invoice_number), number_key(right.invoice_number)
-    return (one is None or other is None) and (
-        company_similarity(left.supplier_name, right.supplier_name) >= SAME_COMPANY
-    )
+def _lacks_its_number(left: Entry, right: Entry) -> bool:
+    keys = number_key(left.invoice_number), number_key(right.invoice_number)
+    return None in keys and _same_supplier(left, right)
 
 
 def _compare(left: Entry, right: Entry, reason: str) -> Pair:
@@ -352,9 +380,10 @@ def _missing_amount(left: Entry, right: Entry) -> str | None:
 
 def _same(name: str, left: object, right: object, currency: str | None) -> bool:
     if name == "invoice_number":
-        return number_key(str(left)) == number_key(str(right))
+        one, other = str(left), str(right)
+        return number_key(one) == number_key(other) or is_cut_short(one, other)
     if name in ("supplier_name", "customer_name"):
-        return company_similarity(str(left), str(right)) >= SAME_COMPANY
+        return _is_same_company(str(left), str(right))
     if isinstance(left, Decimal) and isinstance(right, Decimal):
         return _is_as_much(left, right, currency)
     return left == right
