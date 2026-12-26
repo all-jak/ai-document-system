@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { expect, fileRow, noHurry, sample, signIn, test } from "./support";
 
 /**
@@ -16,21 +16,13 @@ import { expect, fileRow, noHurry, sample, signIn, test } from "./support";
 const FOLDER = join(__dirname, "../../.local/film");
 const SIZE = { width: 1440, height: 900 };
 
-const FILES = [
-  "invoice-batch.pdf",
-  "purchase-ledger.xlsx",
-  "single-invoice.pdf",
-  "rechnung.pdf",
-  "bookings.csv",
-  "old-books.xls",
-  "damaged.pdf",
-  "sent-twice.pdf",
-  "supplier-copies.pdf",
-  "gst-invoice.png",
-  "scanned-invoice.pdf",
-  "scan-without-number.tiff",
-  "photo-of-receipt.jpg",
+/** Read before the film starts, because a free AI model only answers so many times a minute. */
+const EARLIER = [
+  ["invoice-batch.pdf"],
+  ["supplier-copies.pdf", "purchase-ledger.xlsx", "bookings.csv", "old-books.xls"],
+  ["scanned-invoice.pdf", "scan-without-number.tiff", "photo-of-receipt.jpg", "gst-invoice.png"],
 ];
+const NOW = ["single-invoice.pdf", "rechnung.pdf", "damaged.pdf"];
 
 /** What is said below the picture, and when. */
 class Captions {
@@ -104,8 +96,26 @@ async function choose(page: Page, side: string, file: string): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
-test("a walkthrough", async ({ page }) => {
-  test.setTimeout(600_000);
+async function sendEarlier(browser: Browser): Promise<void> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/login");
+  await signIn(page, "reviewer");
+  for (const files of EARLIER) {
+    await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    if (await fileRow(page, files[0] ?? "").count()) continue; // from an earlier take
+    await page.getByLabel("Files to upload").setInputFiles(files.map(sample));
+    for (const name of files) await expect(fileRow(page, name)).toBeVisible();
+    await page.getByRole("button", { name: /^Being read/ }).click();
+    await expect(page.getByText("Nothing is being read")).toBeVisible({ timeout: 300_000 });
+    await page.goto("/");
+  }
+  await context.close();
+}
+
+test("a walkthrough", async ({ browser, page }) => {
+  test.setTimeout(1_200_000);
+  await sendEarlier(browser);
   await mkdir(FOLDER, { recursive: true });
   await page.goto("/login");
   await page.screencast.start({ path: join(FOLDER, "film.mp4"), size: SIZE });
@@ -122,7 +132,7 @@ test("a walkthrough", async ({ page }) => {
     "AI Doc System",
     [
       "Invoices read, checked and compared",
-      "The running app, recorded at normal speed on a computer with four cores",
+      "The running app with a real AI model, recorded at normal speed",
     ],
     5,
   );
@@ -132,21 +142,23 @@ test("a walkthrough", async ({ page }) => {
 
   // --- Files ---
   await captions.say("The inbox takes PDF, JPG, PNG, TIFF, XLSX, XLS and CSV files.");
-  await page.getByLabel("Files to upload").setInputFiles(FILES.map(sample));
   await captions.say(
-    "Thirteen files at once: digital PDFs, scans, a photo, ledgers, and one that is damaged.",
+    "Nine files are here already: PDFs, scans, a photo and ledgers. Three more are sent now.",
   );
+  await page.getByLabel("Files to upload").setInputFiles(NOW.map(sample));
   await expect(fileRow(page, "damaged.pdf")).toContainText("can't be opened");
   await fileRow(page, "damaged.pdf").hover();
   await captions.say("The damaged one says what is wrong with it, and holds nothing else up.");
-  await expect(fileRow(page, "invoice-batch.pdf")).toContainText("12 invoices");
-  await captions.say("Digital pages are read at once. Scans and photos take a few seconds each.");
+  for (const name of ["single-invoice.pdf", "rechnung.pdf"]) {
+    await expect(fileRow(page, name)).toContainText(/Done|Needs review/, { timeout: 60_000 });
+  }
+  await captions.say("The others are done: the AI model takes a few seconds for each invoice.");
 
   // --- Review ---
   await menu.getByRole("link", { name: /^Review/ }).click();
   await expect(heading("Invoice INV-67336")).toBeVisible();
   await captions.say(
-    "Meanwhile, the first invoices can be reviewed. Only what is wrong or unclear comes here.",
+    "Only what is wrong or unclear comes to a person. The rest went through by itself.",
   );
   await captions.say("On the left the page, on the right what was read from it.");
   for (const name of ["Supplier", "Invoice date", "Subtotal"]) {
@@ -176,10 +188,12 @@ test("a walkthrough", async ({ page }) => {
   await captions.say(
     "A scan without an invoice number. The field stays empty, because nothing is made up.",
   );
-  await page.getByRole("button", { name: "Set aside" }).click();
-  await expect(heading("Receipt without a number")).toBeVisible();
+  await menu.getByRole("link", { name: "Inbox" }).click();
+  await page.getByRole("link", { name: "photo-of-receipt.jpg" }).click();
+  await page.getByRole("link", { name: /^Review 1 invoice/ }).click();
+  await expect(page.getByRole("heading", { name: /^Receipt/ })).toBeVisible();
   await captions.say(
-    "A bad photo. What was hard to read is marked, and the sums gave a misread digit away.",
+    "A bad photo. What was hard to read is marked, for a person to compare with the picture.",
     1500,
   );
 
