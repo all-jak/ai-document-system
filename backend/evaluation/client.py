@@ -19,6 +19,8 @@ from docintel.domain.invoice import Invoice
 from evaluation.scoring import Found
 
 ENDED = frozenset({"completed", "needs_review", "failed"})
+NOT_ANSWERING = frozenset({"not_set_up", "not_authorised", "unknown_model", "out_of_credit"})
+"""Why the AI model reads no document at all until somebody has changed something."""
 AT_ONCE = 8
 SHOWN_AT_ONCE = 100
 
@@ -103,6 +105,11 @@ class Installation:
                 for document in page["items"]:
                     seen.add(document["id"])
                     done = document["indexed"] or document["status"] == "failed" or not searchable
+                    if document["id"] in waiting and document["error_code"] in NOT_ANSWERING:
+                        raise SystemExit(
+                            "The AI model can't be asked any more, so this part isn't kept. "
+                            f"{document['error_message']}"
+                        )
                     if document["id"] in waiting and document["status"] in ENDED and done:
                         ended[document["id"]] = document
                 waiting -= ended.keys()

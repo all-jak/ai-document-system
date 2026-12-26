@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from evaluation.cases import Case
+from evaluation.client import Installation
 from evaluation.run import Handled, Run, spread
 from evaluation.scoring import Found
 
@@ -66,3 +67,18 @@ def test_only_documents_that_are_printed_have_pages():
         handled([], kind="spreadsheet", page_count=26, **state),
     )
     assert (result["files"], result["pages"]) == (2, 12)
+
+
+def test_it_stops_when_the_model_may_not_be_asked_any_more(monkeypatch):
+    """What nobody read is no mistake in reading."""
+    file = {"id": "a", "status": "failed", "indexed": False}
+    system = Installation.__new__(Installation)
+
+    def ended(code):
+        said = file | {"error_code": code, "error_message": "No quota left."}
+        monkeypatch.setattr(system, "get", lambda *_, **__: {"items": [said], "next": None})
+        return system.wait(["a"])
+
+    assert ended("corrupt_file")["a"]["error_code"] == "corrupt_file"
+    with pytest.raises(SystemExit, match="No quota left"):
+        ended("out_of_credit")
