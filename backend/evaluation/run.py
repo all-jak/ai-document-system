@@ -1,8 +1,9 @@
 """Measure a running installation, and keep the results for the report.
 
-The AI model reads about 1,700 invoices for all of it, which its provider charges for. Start an
-installation with an empty database and no limit on requests, then measure everything or only
-some parts (they are listed below)::
+The AI model reads about 1,700 invoices for all of it, which its provider charges for. With
+``--small`` it is about 150, few enough for a free access. Start an installation with an empty
+database and no limit on requests, then measure everything or only some parts (they are listed
+below)::
 
     DOCINTEL_REQUESTS_PER_MINUTE=100000 python scripts/dev.py --name evaluation --fresh --no-web
     python -m evaluation.run
@@ -32,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from evaluation import cases, crosschecks
-from evaluation.cases import FIRST_SEED, PRINTED, Case, Group, Label
+from evaluation.cases import FIRST_SEED, FULL, PRINTED, SMALL, Case, Group, Label, Size
 from evaluation.client import Installation
 from evaluation.invoices import InvoiceSpec
 from evaluation.questions import SHOWN, ask, questions_about
@@ -75,6 +76,7 @@ class Run:
     system: Installation
     folder: Path
     first: int
+    size: Size = FULL
     known: dict[str, Label] = field(default_factory=dict)
     """What is printed on each invoice that was sent, by the id it was given."""
     models: Counter[str] = field(default_factory=Counter)
@@ -182,35 +184,40 @@ def say(name: str, result: Json) -> None:
 
 def made(run: Run) -> Json:
     """Invoices that were made for this, in many layouts and conditions."""
-    return run.groups(cases.made(run.folder, run.first))
+    return run.groups(cases.made(run.folder, run.first, run.size))
 
 
 def public(run: Run) -> Json:
     """Documents and labels that others have published."""
-    return run.groups(cases.public())
+    return run.groups(cases.public(run.size))
 
 
 def volume(run: Run) -> Json:
     """A thousand pages in one file, five thousand rows in another, and comparing them."""
-    printed = cases.mixed(run.first + 2000, 945)
+    printed = cases.mixed(run.first + 2000, run.size.long_pdf)
     listed = cases.rows(run.first + 10_000, 5000)
     results = {}
-    for name, title, specs, long, other in (
+    for name, title, specs, write, file, other in (
         (
             "pdf",
             "A PDF of a thousand pages",
             printed,
-            cases.one_pdf(run.folder / "thousand-pages.pdf", printed),
+            cases.one_pdf,
+            "thousand-pages.pdf",
             "thousand-booked.xlsx",
         ),
         (
             "csv",
             "A CSV file of 5,000 rows",
             listed,
-            cases.ledger(run.folder / "five-thousand-rows.csv", listed),
+            cases.ledger,
+            "five-thousand-rows.csv",
             "five-thousand-booked.csv",
         ),
     ):
+        if not specs:
+            continue
+        long = write(run.folder / file, specs)
         started = time.perf_counter()
         [handled], _ = run.send([long])
         run.system.wait([handled.document["id"]], searchable=True)
@@ -275,9 +282,10 @@ def comparisons(run: Run) -> Json:
         ]
 
     folder, results = run.folder / "compared", {}
+    (many, more), (of_scans, more_scans), (of_ours, more_theirs) = run.size.compared
 
-    everything = specs(0, 120)
-    planted = crosschecks.plant(everything, specs(200, 6), seed=run.first)
+    everything = specs(0, many)
+    planted = crosschecks.plant(everything, specs(200, more), seed=run.first)
     [left], _ = run.send([cases.one_pdf(folder / "sent.pdf", everything)])
     results["pdf-excel"] = _compared(
         run,
@@ -287,8 +295,8 @@ def comparisons(run: Run) -> Json:
         cases.ledger(folder / "booked.xlsx", planted.right),
     )
 
-    scanned = specs(210, 24)
-    planted = crosschecks.plant(scanned, specs(240, 2), seed=run.first)
+    scanned = specs(210, of_scans)
+    planted = crosschecks.plant(scanned, specs(240, more_scans), seed=run.first)
     [left], _ = run.send([cases.one_scan(folder / "scanned.pdf", scanned, "scan", run.first)])
     results["scan-csv"] = _compared(
         run,
@@ -298,8 +306,8 @@ def comparisons(run: Run) -> Json:
         cases.ledger(folder / "booked.csv", planted.right),
     )
 
-    ours = specs(250, 60)
-    planted = crosschecks.plant(ours, specs(320, 4), seed=run.first, lines=True)
+    ours = specs(250, of_ours)
+    planted = crosschecks.plant(ours, specs(320, more_theirs), seed=run.first, lines=True)
     [left], _ = run.send([cases.one_pdf(folder / "ours.pdf", ours)])
     results["pdf-pdf"] = _compared(
         run,
@@ -342,7 +350,8 @@ def search(run: Run) -> Json:
 def duplicates(run: Run) -> Json:
     """Files and invoices that come in twice."""
     first, folder = run.first + 4500, run.folder / "twice"
-    specs = [make_spec(seed, PRINTED[seed % len(PRINTED)]) for seed in range(first, first + 20)]
+    seeds = range(first, first + run.size.twice)
+    specs = [make_spec(seed, PRINTED[seed % len(PRINTED)]) for seed in seeds]
     originals = [cases.one_pdf(folder / f"{spec.number}.pdf", [spec]) for spec in specs]
     run.send(originals)
     again = []
@@ -435,7 +444,7 @@ def latency(run: Run) -> Json:
     files, record_id, document_id = {}, "", ""
     for number, (name, (title, make)) in enumerate(makers.items()):
         ready, searchable = [], []
-        for seed in range(first + 20 * number, first + 20 * number + 12):
+        for seed in range(first + 20 * number, first + 20 * number + run.size.single):
             case = make(seed, make_spec(seed, PRINTED[seed % len(PRINTED)]))
             started = time.perf_counter()
             [answer] = run.system.upload([case.path])
@@ -526,6 +535,7 @@ def main() -> None:
     parser.add_argument("--password", default="ai-doc-system-on-this-computer")
     parser.add_argument("--only", default=",".join(PARTS), help="parts, separated by commas")
     parser.add_argument("--seed", type=int, default=FIRST_SEED, help="the first one to use")
+    parser.add_argument("--small", action="store_true", help="read about 150 invoices, not 1,700")
     parser.add_argument("--machine", default=_machine(), help="a description for the report")
     options = parser.parse_args()
     wanted = options.only.split(",")
@@ -534,7 +544,7 @@ def main() -> None:
 
     folder = HERE / ".cache" / "files" / str(options.seed)
     with Installation(options.url, options.email, options.password, options.origin) as system:
-        run = Run(system, folder, options.seed)
+        run = Run(system, folder, options.seed, SMALL if options.small else FULL)
         for name in (part for part in PARTS if part in wanted):
             print(name, flush=True)
             started = time.perf_counter()

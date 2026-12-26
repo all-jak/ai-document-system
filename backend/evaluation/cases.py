@@ -66,6 +66,47 @@ class Group:
     there is known too."""
 
 
+@dataclass(frozen=True)
+class Size:
+    """How much is measured. Most invoices cost a question to the AI model."""
+
+    unseen: tuple[int, int, int] = (8, 4, 4)
+    """Invoices of each layout that was kept aside: digital, scanned and photographed."""
+    known: tuple[int, int, int] = (2, 1, 1)
+    forms: int = 16
+    public: tuple[int, int, int] = (26, 50, 100)
+    """Published invoices, made-up invoices and receipts."""
+    compared: tuple[tuple[int, int], ...] = ((120, 6), (24, 2), (60, 4))
+    """Of each comparison, the invoices of the first file and those only the second one has."""
+    twice: int = 20
+    single: int = 12
+    """How often it is measured how long one file takes, for each kind of file."""
+    long_pdf: int = 945
+    """Invoices in the PDF of a thousand pages. None if it is left out."""
+
+    @property
+    def invoices_read(self) -> int:
+        """Those the model reads one by one, which leaves out the rows of ledgers."""
+        layouts = len(UNSEEN) * sum(self.unseen) + len(KNOWN) * sum(self.known)
+        compared = sum(count for count, _ in self.compared) + self.compared[-1][0]
+        others = self.forms + sum(self.public) + 2 * self.twice + 4 * self.single
+        return layouts + compared + others + self.long_pdf
+
+
+FULL = Size()
+SMALL = Size(
+    unseen=(3, 2, 1),
+    known=(0, 0, 0),
+    forms=4,
+    public=(26, 10, 20),
+    compared=((12, 1), (6, 1), (6, 1)),
+    twice=3,
+    single=3,
+    long_pdf=0,
+)
+"""Some of everything that matters, for a model that may only be asked a few hundred times a day."""
+
+
 # --- Invoices as they come ---------------------------------------------------
 
 _LIFE: tuple[dict[str, Any], ...] = (
@@ -223,35 +264,37 @@ def _forms(folder: Path, first: int, count: int) -> list[Case]:
     return cases
 
 
-def made(folder: Path, first: int) -> dict[str, Group]:
+def made(folder: Path, first: int, size: Size = FULL) -> dict[str, Group]:
     """Invoices made for this evaluation."""
     seeds, unseen, known = itertools.count(first), len(UNSEEN), len(KNOWN)
-    return {
+    groups = {
         "unseen-digital": Group(
             f"{unseen} layouts kept aside until the measurement, digital PDF",
-            digital(folder, "unseen", UNSEEN, seeds, 8),
+            digital(folder, "unseen", UNSEEN, seeds, size.unseen[0]),
         ),
         "unseen-scanned": Group(
             f"The same {unseen} layouts, scanned",
-            scanned(folder, "unseen-scan", UNSEEN, seeds, 4),
+            scanned(folder, "unseen-scan", UNSEEN, seeds, size.unseen[1]),
         ),
         "unseen-photos": Group(
             f"The same {unseen} layouts, badly photographed",
-            scanned(folder, "unseen-photo", UNSEEN, seeds, 4, "poor"),
+            scanned(folder, "unseen-photo", UNSEEN, seeds, size.unseen[2], "poor"),
         ),
         "known-digital": Group(
             f"{known} other layouts, digital PDF",
-            digital(folder, "known", KNOWN, seeds, 2),
+            digital(folder, "known", KNOWN, seeds, size.known[0]),
         ),
         "known-scanned": Group(
             f"The same {known} layouts, scanned",
-            scanned(folder, "known-scan", KNOWN, seeds, 1),
+            scanned(folder, "known-scan", KNOWN, seeds, size.known[1]),
         ),
         "known-photos": Group(
             f"The same {known} layouts, badly photographed",
-            scanned(folder, "known-photo", KNOWN, seeds, 1, "poor"),
+            scanned(folder, "known-photo", KNOWN, seeds, size.known[2], "poor"),
         ),
-        "forms": Group("Workbooks laid out like an invoice", _forms(folder, first + 900, 16)),
+        "forms": Group(
+            "Workbooks laid out like an invoice", _forms(folder, first + 900, size.forms)
+        ),
         "ledgers": Group(
             "Ledgers with one invoice in each row: XLSX, XLS, CSV",
             [
@@ -261,9 +304,15 @@ def made(folder: Path, first: int) -> dict[str, Group]:
             ],
         ),
     }
+    return {name: group for name, group in groups.items() if group.cases}
 
 
 # --- Public documents --------------------------------------------------------
+
+
+def spread_over[T](listed: Sequence[T], count: int) -> list[T]:
+    """So many of them, taken from the whole list."""
+    return [listed[number * len(listed) // count] for number in range(count)]
 
 
 def _public(source: str, count: int, convert: Callable[[dict], Label]) -> list[Case]:
@@ -272,23 +321,26 @@ def _public(source: str, count: int, convert: Callable[[dict], Label]) -> list[C
     if not listed.exists() or len(listed.read_text(encoding="utf-8").splitlines()) < count:
         public_dataset.fetch(source, "test", count)
     found = [json.loads(line) for line in listed.read_text(encoding="utf-8").splitlines()]
-    return [Case(folder / one["file"], [convert(one["label"])]) for one in found[:count]]
+    return [
+        Case(folder / one["file"], [convert(one["label"])]) for one in spread_over(found, count)
+    ]
 
 
-def public() -> dict[str, Group]:
+def public(size: Size = FULL) -> dict[str, Group]:
     """Documents and labels that others have published."""
+    invoices, layouts, receipts = size.public
     return {
         "public-invoices": Group(
-            "Public set of invoice scans (test part)", _public("invoices", 26, public_invoice)
+            "Public set of invoice scans (test part)", _public("invoices", invoices, public_invoice)
         ),
         "public-layouts": Group(
             "Public set of made-up invoices: the ten layouts of its test part",
-            _public("layouts", 50, public_layout),
+            _public("layouts", layouts, public_layout),
             complete=False,
         ),
         "public-receipts": Group(
             "Public set of photographed till receipts (test part)",
-            _public("receipts", 100, public_receipt),
+            _public("receipts", receipts, public_receipt),
             complete=False,
         ),
     }

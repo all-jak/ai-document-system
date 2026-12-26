@@ -119,8 +119,14 @@ def _measured(part: Json) -> Iterator[tuple[str, Json]]:
 
 def _read(results: Json) -> list[tuple[str, Json]]:
     """Every group of files whose invoices were compared with labels."""
-    long = {name: results["volume"][name] for name in ("pdf", "csv")}
-    return [*_measured(results["public"]), *_measured(results["made"]), *_measured(long)]
+    long = _of_long_files(results, "")
+    return [*_measured(results["public"]), *_measured(results["made"]), *long]
+
+
+def _of_long_files(results: Json, what: str) -> list[tuple[str, Json]]:
+    """A small measurement leaves out the PDF."""
+    names = (f"{name}{what}" for name in ("pdf", "csv"))
+    return [(name, results["volume"][name]) for name in names if name in results["volume"]]
 
 
 def _fields(group: Json, names: Iterable[str] = _FIELDS) -> Counter[str]:
@@ -209,6 +215,8 @@ def _layouts(results: Json, kind: str) -> str:
     conditions = {"digital": "Digital", "scanned": "Scanned", "photos": "Badly photographed"}
     made = results["made"]
     parts = [made.get(f"{kind}-{name}", {}).get("layouts", {}) for name in conditions]
+    if not any(parts):
+        return "*Not part of this measurement.*"
 
     def cell(counts: Json | None) -> str:
         return f"{counts['all_right']} of {counts['invoices']}" if counts else "–"
@@ -310,8 +318,7 @@ def _times(results: Json) -> str:
         )
         for _, file in _measured(results["latency"]["files"])
     ]
-    for name in ("pdf", "csv"):
-        long = results["volume"][name]
+    for _, long in _of_long_files(results, ""):
         took = duration(long["seconds"])
         rows.append((long["title"], took, "–", duration(long["seconds_until_searchable"])))
     return table(("File", "Ready: half within", "95 % within", "Searchable: half within"), rows)
@@ -371,7 +378,7 @@ def _broken(results: Json) -> str:
 
 def _comparisons(results: Json) -> str:
     groups = [value for _, value in _measured(results["comparisons"])]
-    groups += [results["volume"][f"{name}-against-ledger"] for name in ("pdf", "csv")]
+    groups += [value for _, value in _of_long_files(results, "-against-ledger")]
     return table(
         (
             "Comparison",
@@ -482,7 +489,7 @@ def _rest_in_short(results: Json) -> str:
     files, failed, _pages, _lost = _healthy(results)
     odd = results["broken"]["files"]
     compared = [value for _, value in _measured(results["comparisons"])]
-    compared += [results["volume"][f"{name}-against-ledger"] for name in ("pdf", "csv")]
+    compared += [value for _, value in _of_long_files(results, "-against-ledger")]
     planted, found, false = (
         sum(one[name] for one in compared) for name in ("planted", "found", "false_alarms")
     )
@@ -505,9 +512,10 @@ def _rest_in_short(results: Json) -> str:
             "Time for one digital page, one scanned page, one bad photo",
             ", ".join(duration(wait[name]) for name in ("digital", "scan", "photo")),
         ),
-        (
-            f"Time for a PDF of {results['volume']['pdf']['pages']:,} pages",
-            duration(results["volume"]["pdf"]["seconds"]),
+        *(
+            (f"Time for a PDF of {long['pages']:,} pages", duration(long["seconds"]))
+            for name, long in _of_long_files(results, "")
+            if name == "pdf"
         ),
         (
             "Planted differences found when two files are compared",

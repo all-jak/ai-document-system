@@ -223,6 +223,20 @@ def test_the_summary_says_what_else_was_measured():
     assert others["Searches with the right invoice first"] == ["20 of 25"]
 
 
+def test_what_a_small_measurement_leaves_out_is_not_in_the_tables():
+    some = everything()
+    for name in ("pdf", "pdf-against-ledger"):
+        del some["volume"][name]
+    others = rows("summary", some, part=1)
+    assert "Time for a PDF of 1,000 pages" not in others
+    assert others["Planted differences found when two files are compared"] == [
+        "90 % of 20, 2 false alarms"
+    ]
+    assert "Long PDF" not in rows("times", some)
+    assert "Long list" in rows("times", some)
+    assert SECTIONS["known-layouts"](some) == "*Not part of this measurement.*"
+
+
 def test_invoices_that_were_overlooked_or_made_up_are_not_kept_quiet():
     seen = results(scans=group("Scans", absent=2, made_up=1))
     assert "2 invoices were not found at all" in SECTIONS["accuracy"](seen)
