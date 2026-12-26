@@ -21,6 +21,7 @@ from docintel.db.session import Database
 from docintel.db.types import JobKind, JobStatus
 from docintel.extraction.errors import AiError
 from docintel.pipeline.errors import DocumentError
+from docintel.services.meanings import NoMeanings
 from docintel.settings import Settings
 
 log = structlog.get_logger(__name__)
@@ -117,6 +118,13 @@ class Problem:
             case AiError():
                 return cls(
                     error.code, error.message, error.temporary, fatal=error.always, wait=error.wait
+                )
+            case NoMeanings():
+                return cls(
+                    "no_search_model",
+                    "The model that compares meanings could not be loaded, so this document is "
+                    "found by its words only.",
+                    temporary=True,
                 )
             case _:
                 return cls("internal_error", "Something went wrong on our side.", temporary=True)

@@ -41,6 +41,7 @@ from docintel.services.checks import COPIES
 from docintel.services.errors import Conflict, Invalid, NotFound
 from docintel.services.history import count, note
 from docintel.services.indexing import claim_pages, forget_records, record_chunks
+from docintel.services.meanings import IfPossible
 from docintel.services.records import (
     AFTER_ALL,
     new_record,
@@ -118,7 +119,7 @@ def correct(
 def _index_again(runtime: Runtime, session: Session, record: Record) -> None:
     """Let the search know."""
     forget_records(session, [record.id])
-    session.add_all(record_chunks(session, runtime.embedder, [record]))
+    session.add_all(record_chunks(session, IfPossible(runtime.embedder), [record]))
 
 
 def decide(

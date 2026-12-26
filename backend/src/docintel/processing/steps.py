@@ -29,6 +29,7 @@ from docintel.services.indexing import (
     page_chunks,
     record_chunks,
 )
+from docintel.services.meanings import IfPossible
 
 log = structlog.get_logger(__name__)
 
@@ -170,9 +171,10 @@ def _index_pages(runtime: Runtime, lease: Lease, numbers: Sequence[int]) -> None
             )
         )
         invoice_pages = _pages_with_goods(session, lease.document_id, numbers)
+    embedder = IfPossible(runtime.embedder)
     for batch in batched(_page_texts(runtime, lease.document_id, numbers), TEXTS_PER_WRITE):
         with runtime.database.session() as session, session.begin():
-            chunks = page_chunks(session, runtime.embedder, lease.document_id, batch, invoice_pages)
+            chunks = page_chunks(session, embedder, lease.document_id, batch, invoice_pages)
         with runtime.database.session() as session, session.begin():
             lease.hold(session)
             # Only now, because somebody may have added an invoice in the meantime.
@@ -180,6 +182,8 @@ def _index_pages(runtime: Runtime, lease: Lease, numbers: Sequence[int]) -> None
             for chunk in chunks:
                 chunk.record_id = invoices.get(chunk.page)
             session.add_all(chunks)
+    if embedder.problem:  # so that the job is tried again
+        raise embedder.problem
 
 
 def _pages_with_goods(session: Session, document_id: UUID, numbers: Sequence[int]) -> set[int]:
@@ -216,12 +220,13 @@ def _index_records(runtime: Runtime, lease: Lease) -> None:
             .where(Record.document_id == lease.document_id)
             .order_by(Record.position)
         ).all()
+    embedder = IfPossible(runtime.embedder)
     for batch in batched(ids, RECORDS_PER_WRITE):
         with runtime.database.session() as session, session.begin():
             records = session.scalars(
                 select(Record).where(Record.id.in_(batch)).options(selectinload(Record.lines))
             ).all()
-            chunks = record_chunks(session, runtime.embedder, records)
+            chunks = record_chunks(session, embedder, records)
         with runtime.database.session() as session, session.begin():
             lease.hold(session)
             versions = dict(
@@ -244,6 +249,8 @@ def _index_records(runtime: Runtime, lease: Lease) -> None:
             }
             forget_records(session, current)
             session.add_all(chunk for chunk in chunks if chunk.record_id in current)
+    if embedder.problem:
+        raise embedder.problem
 
 
 STEPS: dict[JobKind, Callable[[Runtime, Lease], None]] = {

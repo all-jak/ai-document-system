@@ -38,6 +38,7 @@ from docintel.domain.identity import company_key
 from docintel.domain.invoice import DocumentType
 from docintel.pipeline.files import FileKind
 from docintel.runtime import Runtime
+from docintel.services.meanings import IfPossible
 from docintel.services.texts import Token, tidy, tokens
 
 CANDIDATES = 300
@@ -209,7 +210,8 @@ def search(
 ) -> Results:
     """Without a query, list the invoices that pass the filters, newest upload first."""
     question = Question.of(query)
-    vector = runtime.embedder.embed([question.text])[0] if question.has_meaning else None
+    asked = [question.text] if question.has_meaning else []
+    vector = next(iter(IfPossible(runtime.embedder).embed(asked)), None)
     with runtime.database.session() as session, session.begin():
         # The best way to run a query depends on what was typed. From the sixth time on,
         # PostgreSQL would go on with the same one for everything, which can take five times

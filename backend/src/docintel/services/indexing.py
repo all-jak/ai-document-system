@@ -43,7 +43,7 @@ def page_chunks(
             page=page,
             text=text,
             words=for_index(text),
-            meaning_id=None if page in invoice_pages else meanings[text],
+            meaning_id=None if page in invoice_pages else meanings.get(text),
         )
         for page, text in pieces
     ]
@@ -124,6 +124,7 @@ def record_chunks(session: Session, embedder: Embedder, records: Sequence[Record
                 meaning_id=meanings[text],
             )
             for text in topics.get(record.id, ())
+            if text in meanings
         ]
     return chunks
 
@@ -141,13 +142,13 @@ def _meanings(
 ) -> dict[str, UUID]:
     """Where the vector of each text is kept. The model only looks at texts that are new.
 
-    The same goods are on many invoices, so this is most of the work that search needs.
+    The same goods are on many invoices, so this is most of the work that search needs. An
+    embedder without vectors to offer leaves the new texts out.
     """
     digests = {text: _digest(embedder, text) for text in texts}
     known = _stored(session, kind, digests.values())
     new = sorted(text for text, digest in digests.items() if digest not in known)
-    if new:
-        vectors = embedder.embed(new)
+    if new and (vectors := embedder.embed(new)):
         rows = [
             {"kind": kind, "digest": digests[text], "embedding": vector}
             for text, vector in zip(new, vectors, strict=True)
@@ -156,7 +157,7 @@ def _meanings(
         # the same order, they can't end up waiting for each other.
         session.execute(insert(Meaning).on_conflict_do_nothing(), rows)
         known |= _stored(session, kind, [digests[text] for text in new])
-    return {text: known[digest] for text, digest in digests.items()}
+    return {text: known[digest] for text, digest in digests.items() if digest in known}
 
 
 def _stored(session: Session, kind: ChunkKind, digests: Collection[str]) -> dict[str, UUID]:
