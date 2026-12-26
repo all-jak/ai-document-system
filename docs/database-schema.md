@@ -158,7 +158,7 @@ erDiagram
   }
 ```
 
-- **A document is a file, a record is one invoice in it.** A PDF of a day's mail or a ledger holds hundreds of them. `records.position` keeps them in the order of the file, and `first_page`, `sheet` and `row` lead back to the place.
+- **A document is a file, a record is one invoice in it.** A PDF of a day's mail or a ledger holds hundreds of them. `records.position` keeps them in the order of the file, followed by what people typed in for a ledger or for a page that had an invoice already. `first_page`, `sheet` and `row` lead back to the place.
 - **`records.fields` keeps the evidence, the columns beside it keep the values.** The JSON holds for every field the value, its status (`found`, `uncertain`, `invalid`, `rejected`, `missing`, `corrected`), how certain it is, and the page, the quote and the box it was read from. The typed columns repeat the values so that PostgreSQL can filter, sort and match them. Two things have no column, because only the checks need them: each tax with its rate, and totals that further rows of a list state for the same invoice.
 - **Amounts are `numeric`**, never floating point. Unit prices keep six decimals.
 - **`line_items` holds what is printed.** An invoice may name the discount and the tax of a line, as an amount or as a percentage, or neither. `line_items.status` says which values were hard to read or were entered by a person, and `line_items.note` why some of it may be wrong.

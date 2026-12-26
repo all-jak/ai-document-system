@@ -227,7 +227,8 @@ class Record(Base):
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
     position: Mapped[int]
     """Puts records in document order: the first page of a printed invoice, or in a workbook
-    the row, counted through all sheets. Neither changes when a file is read again."""
+    the row, counted through all sheets. Neither changes when a file is read again. What is
+    typed in for a workbook, or for a page that has an invoice already, comes after them."""
     first_page: Mapped[int]
     last_page: Mapped[int]
     sheet: Mapped[str | None]

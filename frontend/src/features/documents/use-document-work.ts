@@ -76,27 +76,33 @@ export function useDocumentWork(document: DocumentDetail) {
     onSettled: () => refresh(client, id),
   });
 
-  const typeIn = useMutation({
-    mutationFn: (page: number) =>
-      call(
-        api.POST("/v1/documents/{document_id}/records", {
-          params: { path },
-          body: { first_page: page },
-        }),
-      ),
-    onSuccess: (invoice) => router.push(`/review/${invoice.id}` as Route),
-    onError: (error) => warn(messageOf(error)),
-    onSettled: () => refresh(client, id),
-  });
-
   // What leads to another page stays busy until that is shown. A second press would do it twice.
   return {
     again,
     remove: { ...remove, isPending: remove.isPending || remove.isSuccess },
     accept,
     decideCopies,
-    typeIn: { ...typeIn, isPending: typeIn.isPending || typeIn.isSuccess },
+    typeIn: useTypeIn(id),
   };
+}
+
+/** Makes an empty invoice for a page, and opens it. */
+export function useTypeIn(documentId: string) {
+  const client = useQueryClient();
+  const router = useRouter();
+  const typeIn = useMutation({
+    mutationFn: (page: number) =>
+      call(
+        api.POST("/v1/documents/{document_id}/records", {
+          params: { path: { document_id: documentId } },
+          body: { first_page: page },
+        }),
+      ),
+    onSuccess: (invoice) => router.push(`/review/${invoice.id}` as Route),
+    onError: (error) => warn(messageOf(error)),
+    onSettled: () => refresh(client, documentId),
+  });
+  return { ...typeIn, isPending: typeIn.isPending || typeIn.isSuccess };
 }
 
 function refresh(client: QueryClient, id: string): void {

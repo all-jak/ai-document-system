@@ -14,7 +14,8 @@ from docintel.domain.identity import company_key, number_key
 from docintel.domain.invoice import LINE_COLUMNS, Invoice, LineItem
 
 AFTER_ALL = 1_000_000_000
-"""Typed in for a workbook, invoices get positions from here on, behind every row it can have."""
+"""Positions from here on are for invoices that were typed in for a workbook, or for a page that
+has one already. No row and no page comes after them."""
 _NOT_IN_FIELDS = {"document_type", "line_items"}
 
 

@@ -621,6 +621,31 @@ describe("the place of an invoice in its file", () => {
   });
 });
 
+describe("a page with more than one invoice on it", () => {
+  const issue = anIssue({
+    code: "other_documents",
+    message: "There is another document on the page that was not read: “INV-78”.",
+  });
+
+  it("lets somebody type in the one that wasn't read", async () => {
+    const { user, record } = open({ ...clean, first_page: 3, last_page: 3, issues: [issue] });
+    const path = `/v1/documents/${record.document_id}/records`;
+    api.answer({ [`POST ${path}`]: () => ({ id: "new-one" }) });
+    await user.click(await screen.findByRole("button", { name: "Type in another one" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/review/new-one"));
+    const [sent] = api.asked.filter((one) => one.path === path);
+    expect(sent?.body).toEqual({ first_page: 3 });
+    // Until that invoice is on screen, a second press would make a second one.
+    expect(button("Type in another one")).toBeDisabled();
+  });
+
+  it("only says so to somebody who may not change anything", async () => {
+    open({ ...clean, issues: [issue] }, { role: "viewer" });
+    expect(await screen.findByText(issue.message)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Type in another one" })).not.toBeInTheDocument();
+  });
+});
+
 describe("unsaved changes", () => {
   it("are still there after a look at something else", async () => {
     const first = open(flagged);

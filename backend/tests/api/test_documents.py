@@ -274,6 +274,10 @@ def test_an_invoice_can_be_typed_in(api, reviewer):
     assert record["fields"]["total"]["status"] == "missing"
     [step] = reviewer.get(f"/v1/records/{record['id']}/history").json()
     assert (step["action"], step["user"], step["changes"]) == ("added", "Reviewer", [])
+    beside = reviewer.post(f"/v1/documents/{document_id}/records", json={"first_page": 1})
+    assert beside.status_code == 201
+    listed = reviewer.get(f"/v1/documents/{document_id}/records").json()["items"]
+    assert [one["id"] for one in listed] == [record["id"], beside.json()["id"]]
     missing = reviewer.post(f"/v1/documents/{document_id}/records", json={"first_page": 7})
     assert missing.status_code == 422
     assert missing.json()["errors"] == [

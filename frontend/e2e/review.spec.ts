@@ -47,6 +47,22 @@ test("a double click approves one invoice, and not the next one unread", async (
   expect(await waiting()).toBe(before);
 });
 
+test("a second invoice on a page is typed in beside the one that was read", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "gst-invoice.png" }).click();
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  await page.getByRole("button", { name: "Type in another one" }).click();
+  await page.getByLabel("Invoice number").fill("SLIP-7");
+  await expect(page.getByRole("img", { name: /^Page 1/ })).toBeVisible();
+  await noHurry(page);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Invoice SLIP-7" })).toBeVisible();
+  await noHurry(page);
+  // There is none in truth, and the other tests find the file as it was.
+  await page.getByRole("button", { name: "Set aside" }).click();
+  await expect(page.getByText("Set aside: SLIP-7")).toBeVisible();
+});
+
 test("a value is picked from the page itself", async ({ page }) => {
   await openInvoice(page, "INV-70374", "invoice-batch.pdf");
   // The other values of this invoice are fine, so nothing here is saved.

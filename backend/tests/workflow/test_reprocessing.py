@@ -94,6 +94,18 @@ def test_an_invoice_that_was_typed_in_survives_another_try(bench, ana):
     assert document.status is DocumentStatus.NEEDS_REVIEW
 
 
+def test_a_second_invoice_on_a_page_survives_another_try(bench, ana):
+    good = invoice_pdf(1, 2, 3)
+    document_id = bench.process("scan.pdf", with_damaged_page(good, 2))
+    beside = reviews.add_by_hand(bench.runtime, document_id, first_page=3, user_id=ana)
+    kept = [record.id for record in bench.records(document_id)]
+    try_again(bench, document_id, good)
+    records = bench.records(document_id)
+    assert [record.first_page for record in records] == [1, 2, 3, 3]
+    assert [record.id for record in records if record.id in kept] == kept
+    assert records[-1].id == beside
+
+
 @pytest.mark.parametrize(
     ("done", "lines"),
     # The damaged page is the second one of three, or the last one.

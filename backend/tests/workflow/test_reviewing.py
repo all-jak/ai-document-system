@@ -424,10 +424,21 @@ def test_in_a_workbook_the_history_names_the_row_or_the_sheet(bench, ana):
     assert "Set aside the invoice on sheet Notes" in messages
 
 
-def test_only_one_invoice_can_start_on_a_page(bench, ana):
+def test_more_invoices_can_be_typed_in_for_a_page_that_has_one(bench, ana):
+    """Such as receipts that were scanned side by side, of which only one was read."""
+    document_id = bench.process("march.pdf", invoice_pdf(3, 4))
+    first, last = bench.records(document_id)
+    more = [
+        reviews.add_by_hand(bench.runtime, document_id, first_page=1, user_id=ana) for _ in "ab"
+    ]
+    records = bench.records(document_id)
+    assert [record.id for record in records] == [first.id, last.id, *more]
+    assert [record.first_page for record in records] == [1, 2, 1, 1]
+    assert [record.version for record in records[:2]] == [first.version, last.version]
+
+
+def test_an_invoice_can_only_be_typed_in_for_a_page_that_exists(bench, ana):
     document_id = bench.process("march.pdf", invoice_pdf(3))
-    with pytest.raises(Conflict):
-        reviews.add_by_hand(bench.runtime, document_id, first_page=1, user_id=ana)
     with pytest.raises(Invalid):
         reviews.add_by_hand(bench.runtime, document_id, first_page=7, user_id=ana)
 

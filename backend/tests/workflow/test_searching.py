@@ -282,6 +282,17 @@ def test_a_longer_invoice_does_not_take_the_pages_of_one_inside_of_it(bench):
     assert best(bench, "Bremen") == (3, around)
 
 
+def test_a_page_with_two_invoices_belongs_to_the_one_that_was_read(bench):
+    page = [*LETTERS[0], *LETTERS[1]]
+    document_id = bench.process("receipts.pdf", text_pdf(page, papers=[BILL]))
+    [first] = bench.records(document_id)
+    beside = reviews.add_by_hand(bench.runtime, document_id, first_page=1)
+    assert best(bench, "Hamburg") == (1, first.id)
+    reviews.correct(bench.runtime, beside, 1, {"supplier_name": "Zimmerei Quast"})
+    [hit, *_] = search(bench.runtime, "Quast", Filters()).hits
+    assert hit.record_id == beside
+
+
 def test_a_corrected_invoice_is_still_found_by_the_text_of_its_pages(bench):
     document_id = bench.process("mixed.pdf", text_pdf(*LETTERS, papers=[BILL]))
     [record] = bench.records(document_id)

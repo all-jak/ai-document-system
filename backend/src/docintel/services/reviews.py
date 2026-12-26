@@ -370,13 +370,13 @@ def _name(record: Record) -> str:
 
 
 def _position(session: Session, document: Document, first_page: int) -> int:
+    """At its page. If there is an invoice already, or in a workbook, behind all others."""
     of_document = Record.document_id == document.id
-    if document.kind in WORKBOOKS:
-        last = session.scalar(select(func.max(Record.position)).where(of_document)) or 0
-        return max(last, AFTER_ALL) + 1
-    if session.scalar(select(Record.id).where(of_document, Record.position == first_page)):
-        raise Conflict("page_taken", f"Page {first_page} already has an invoice.")
-    return first_page
+    at_page = select(Record.id).where(of_document, Record.position == first_page)
+    if document.kind not in WORKBOOKS and session.scalar(at_page) is None:
+        return first_page
+    last = session.scalar(select(func.max(Record.position)).where(of_document)) or 0
+    return max(last, AFTER_ALL) + 1
 
 
 def _apply(invoice: Invoice, name: str, value: Any) -> tuple[Any, Any]:

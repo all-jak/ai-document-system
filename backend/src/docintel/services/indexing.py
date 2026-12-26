@@ -52,7 +52,8 @@ def page_chunks(
 def invoices_on(session: Session, document_id: UUID, first: int, last: int) -> dict[int, UUID]:
     """Which invoice each of these pages belongs to.
 
-    One that was added by hand may lie within a longer one. Its pages are its own.
+    One that was added by hand may lie within a longer one. Its pages are its own. A page on
+    which two begin belongs to the first of them.
     """
     spans = session.execute(
         select(Record.first_page, Record.last_page, Record.id)
@@ -61,7 +62,7 @@ def invoices_on(session: Session, document_id: UUID, first: int, last: int) -> d
             Record.first_page <= last,
             Record.last_page >= first,
         )
-        .order_by(Record.first_page)
+        .order_by(Record.first_page, Record.position.desc())
     )
     return {page: id for start, end, id in spans for page in range(start, end + 1)}
 

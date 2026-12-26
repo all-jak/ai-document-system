@@ -208,7 +208,7 @@ def list_records(
 def add_record(
     person: Reviewer, work: Work, document_id: UUID, pages: schemas.ByHand, response: Response
 ) -> schemas.RecordDetail:
-    """Creates an empty invoice for pages where none was found."""
+    """Creates an empty invoice, for pages where none was found or beside one that was."""
     record_id = reviews.add_by_hand(
         work,
         document_id,
