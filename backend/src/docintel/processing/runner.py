@@ -21,6 +21,7 @@ from docintel.processing import jobs, planning
 from docintel.processing.jobs import WORKER_LOST, Lease, LeaseLost, Problem
 from docintel.processing.steps import STEPS, leave_behind
 from docintel.runtime import Runtime
+from docintel.services import checks
 from docintel.services.documents import clear_storage
 from docintel.services.history import note
 from docintel.services.indexing import forget_unused
@@ -91,6 +92,8 @@ class Runner:
     def _failed(self, lease: Lease, problem: Problem) -> None:
         settings = self._runtime.settings
         with self._runtime.database.session() as session, session.begin():
+            if problem.fatal:
+                checks.lock(session)
             document = lease.hold(session)
             job = session.get_one(Job, lease.job_id)
             job.failures += 1
@@ -114,6 +117,8 @@ class Runner:
             self._close(session, lease, JobStatus.FAILED, problem)
             if problem.fatal or lease.kind in (JobKind.INSPECT, JobKind.FINISH):
                 planning.fail(session, document, lease.kind, problem.code, problem.message)
+                if problem.fatal:  # what was found until then is there to be worked with
+                    checks.check_records(session, document)
             else:
                 message = f"{_DOING[lease.kind]} failed. {problem.message}"
                 note(

@@ -53,14 +53,20 @@ def lock(session: Session) -> None:
 
 def check_document(session: Session, document: Document) -> None:
     """Check everything in a document, and the later copies of what it contains."""
+    has_records = check_records(session, document)
+    _check_as_a_whole(session, document, has_records=has_records)
+
+
+def check_records(session: Session, document: Document) -> bool:
+    """Check what was found in a document, if anything, and the later copies of it."""
     own = session.scalars(
         select(Record.id).where(Record.document_id == document.id).order_by(Record.position)
     ).all()
     check(session, own)
-    _check_as_a_whole(session, document, has_records=bool(own))
     in_other_files = _mine.document_id > document.id
     recheck(session, _after(session, _other.document_id == document.id, in_other_files))
     recheck_orphans(session)
+    return bool(own)
 
 
 def check(session: Session, record_ids: Collection[UUID]) -> None:

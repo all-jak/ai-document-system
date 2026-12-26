@@ -5,13 +5,14 @@ from pydantic_ai.exceptions import (
     ContentFilterError,
     ModelAPIError,
     ModelAuthenticationError,
+    ModelQuotaExceededError,
     ModelRateLimitError,
     ModelTimeoutError,
 )
 from sqlalchemy import func, select, update
 
 from docintel.db.models import Chunk, Job, Meaning
-from docintel.db.types import DocumentStatus, EventLevel, JobKind, JobStatus
+from docintel.db.types import DocumentStatus, EventLevel, JobKind, JobStatus, ReviewStatus
 from docintel.processing import extracting, jobs, steps
 from docintel.processing.jobs import LeaseLost
 from docintel.services import documents
@@ -119,6 +120,22 @@ def test_an_invoice_that_always_fails_does_not_keep_the_others_from_being_read(m
     assert [record.first_page for record in bench.records(document_id)] == [2, 3]
     [issue] = bench.issues(document_id)
     assert (issue.code, issue.actual) == ("extraction_failed", "1")
+
+
+def test_what_was_read_before_the_credit_ran_out_is_checked_all_the_same(make_bench):
+    """People can work with it at once, so they have to be told what is wrong with it."""
+    model = fails_at_page(3, ModelQuotaExceededError("stand-in", "pay first"))
+    bench = make_bench(model, ai_requests_at_once=1)
+    bench.process("earlier.pdf", invoice_pdf(1))
+    document_id = bench.process("batch.pdf", invoice_pdf(1, 2, 3))
+    document = bench.document(document_id)
+    assert (document.status, document.error_code) == (DocumentStatus.FAILED, "out_of_credit")
+    copy, other = bench.records(document_id)
+    assert copy.review_status is ReviewStatus.NEEDS_REVIEW
+    assert other.review_status is ReviewStatus.PASSED
+    assert [(i.record_id, i.code) for i in bench.issues(document_id)] == [
+        (copy.id, "duplicate_invoice")
+    ]
 
 
 def test_an_answer_that_takes_too_long_says_nothing_about_the_next_ones(make_bench):
