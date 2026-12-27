@@ -433,7 +433,8 @@ def _duplicates(results: Json) -> str:
 
 def _search(results: Json) -> str:
     kinds = results["search"]["kinds"]
-    return table(
+    nothing = kinds["unrelated"]
+    found = table(
         ("Question", "Asked", "First hit is right", "Right one among ten", "Hits that are right"),
         (
             (
@@ -445,6 +446,11 @@ def _search(results: Json) -> str:
             )
             for name, text in _QUESTIONS.items()
         ),
+    )
+    return (
+        f"{found}\n\nAnother {nothing['questions']} questions were about things that are on no "
+        f"invoice. The right answer is none, but {nothing['answered']} of them got hits, "
+        f"{nothing['shown']} in all."
     )
 
 

@@ -189,7 +189,10 @@ def everything():
             "csv-against-ledger": compared,
         },
         "search": {
-            "kinds": dict.fromkeys(("number", "supplier", "amount", "goods", "other words"), asked)
+            "kinds": {
+                **dict.fromkeys(("number", "supplier", "amount", "goods", "other words"), asked),
+                "unrelated": {"questions": 6, "answered": 4, "shown": 9},
+            }
         },
         "latency": {
             "files": {
@@ -225,6 +228,12 @@ def test_the_summary_says_what_else_was_measured():
         "90 % of 10, 1 false alarm"
     ]
     assert others["Searches with the right invoice first"] == ["20 of 25"]
+
+
+def test_questions_without_an_answer_are_reported_too():
+    said = SECTIONS["search"](everything())
+    assert "Another 6 questions" in said
+    assert "4 of them got hits, 9 in all" in said
 
 
 def test_the_times_say_how_many_files_they_come_from():
