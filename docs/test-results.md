@@ -11,7 +11,11 @@ The complete run on 26 December 2026, on a desktop computer with four cores, 8 G
 
 The linters and type checkers of both parts report nothing. The tests go through 98 % of the lines of the backend.
 
-**The AI model in these tests is a stand-in.** It answers in the way a provider does, through the same library and over the same protocol, with answers that are known beforehand. So the tests show that the system does the right thing with an answer, not that a real model gives a good one. That is what the [evaluation](evaluation-report.md) is for, and it hasn't been run yet. PostgreSQL, Redis and the OCR are the real ones.
+On 27 December 2026 everything also passed [on GitHub](https://github.com/all-jak/ai-document-system/actions/runs/52134898792), on Linux and with Chromium. By then there were 2,099 tests that need no services. One of them is skipped there, because it is about the drive letters of Windows. The [workflow](../.github/workflows/ci.yml) runs again with every change to `main`. It also builds the Docker images, starts everything with Compose, and lets the [smoke test](../scripts/smoke_test.py) sign in, send an invoice and find it again.
+
+The first runs there failed. Two tests relied on Windows paths and on a fast machine, and were corrected. The PostgreSQL that comes with the Python packages crashed on some of the machines, because its pgvector uses instructions that their processors lack. The workflow now uses the image from [compose.yaml](../compose.yaml).
+
+**The AI model in these tests is a stand-in.** It answers in the way a provider does, through the same library and over the same protocol, with answers that are known beforehand. So the tests show that the system does the right thing with an answer, not that a real model gives a good one. That is what the [evaluation](evaluation-report.md) is for. PostgreSQL, Redis and the OCR are the real ones.
 
 ## What the backend tests cover
 
@@ -79,7 +83,7 @@ No page of the 126 healthy files was lost. All 15 broken or unrelated files ende
 
 ## What was not run
 
-- **No real AI model was asked.** There was no access to one. The stand-in knows the answers to the documents of the tests and the samples.
-- **The evaluation** needs a real model and hasn't been run either. So nothing is known yet about how well invoices are read.
-- **The Docker images were never built**, and the workflow for GitHub never ran, because this computer has no Docker and the repository isn't on GitHub yet. Instead, the same services ran here without containers, in production mode behind the same proxy, and passed the [smoke test](../scripts/smoke_test.py). Linters for Dockerfiles, Compose and GitHub workflows report nothing, and every Python package exists for Linux.
-- **Only Edge** was used. Firefox and Safari were not tried.
+- **These tests with a real AI model.** The stand-in knows the answers to the documents of the tests and the samples. A real model was only asked for the [evaluation](evaluation-report.md).
+- **The whole evaluation.** The free access to the model was enough for about 150 invoices of 1,700, and not for the PDF of 1,000 pages.
+- **The Docker images on a server.** They were built and passed the smoke test on GitHub's machines, for a few minutes at a time. The browser tests ran without containers.
+- **Firefox and Safari.** Only Edge and Chromium were used.

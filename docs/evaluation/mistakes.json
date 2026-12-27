@@ -1,0 +1,383 @@
+{
+ "made": [
+  {
+   "file": "unseen-castelletto-30012.pdf",
+   "invoice": "2026-9804",
+   "fields": {
+    "supplier_name": {
+     "printed": "Tropea-Lovato s.r.l.",
+     "read": "Giannuzzi Cilea e Bongiorno Group LLC"
+    },
+    "customer_name": {
+     "printed": "Giannuzzi Cilea e Bongiorno Group LLC",
+     "read": "Tropea-Lovato s.r.l."
+    },
+    "subtotal": {
+     "printed": null,
+     "read": "7360.72"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": true
+  },
+  {
+   "file": "unseen-castelletto-30013.pdf",
+   "invoice": "2026-1919",
+   "fields": {
+    "supplier_name": {
+     "printed": "Bersani e figli Inc",
+     "read": "Bignami-Vento e figli Ltd"
+    },
+    "customer_name": {
+     "printed": "Bignami-Vento e figli Ltd",
+     "read": "Bersani e figli Inc"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": true
+  },
+  {
+   "file": "unseen-castelletto-30014.pdf",
+   "invoice": "42152338",
+   "fields": {
+    "supplier_name": {
+     "printed": "Tognazzi Group Inc",
+     "read": "Rizzo-Sinisi s.r.l."
+    },
+    "customer_name": {
+     "printed": "Rizzo-Sinisi s.r.l.",
+     "read": "Tognazzi Group Inc"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": true
+  },
+  {
+   "file": "unseen-scan-qrrechnung-30024.pdf",
+   "invoice": "35973892",
+   "fields": {},
+   "lines_printed": [
+    [
+     "Stainless steel bolts M8",
+     "4",
+     "0.38",
+     "1.52"
+    ],
+    [
+     "Stainless steel bolts M8",
+     "1",
+     "0.49",
+     "0.49"
+    ]
+   ],
+   "lines_read": [
+    [
+     "Stainless steel bolts M8",
+     null,
+     "0.38",
+     "1.52"
+    ],
+    [
+     "Stainless steel bolts M8",
+     null,
+     "0.49",
+     "0.49"
+    ]
+   ],
+   "flagged": false
+  },
+  {
+   "file": "unseen-scan-castelletto-30027.png",
+   "invoice": "2026-3158",
+   "fields": {},
+   "lines_printed": [
+    [
+     "Cloud hosting, monthly",
+     "10",
+     "230.99",
+     "2309.90"
+    ]
+   ],
+   "lines_read": [
+    [
+     "Ordine 718 de1 18/07/2026 DDT n. 513 del 31/07/2026 Cloud hosting, monthly",
+     "10",
+     "230.99",
+     "2309.90"
+    ]
+   ],
+   "flagged": true
+  },
+  {
+   "file": "unseen-photo-carriage-30030.jpg",
+   "invoice": "C4426935",
+   "fields": {
+    "total": {
+     "printed": null,
+     "read": "6477.85"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": true
+  },
+  {
+   "file": "unseen-photo-castelletto-30034.jpg",
+   "invoice": "H4681723",
+   "fields": {
+    "invoice_number": {
+     "printed": "H4681723",
+     "read": "84681723"
+    }
+   },
+   "lines_printed": [
+    [
+     "Network switch, 24 port",
+     "1",
+     "502.88",
+     "502.88"
+    ]
+   ],
+   "lines_read": [
+    [
+     "Network switch, 24 port",
+     "2",
+     "502.88",
+     "502.88"
+    ]
+   ],
+   "flagged": true
+  }
+ ],
+ "public": [
+  {
+   "file": "test-0001.jpg",
+   "invoice": "13194726",
+   "fields": {
+    "customer_name": {
+     "printed": {
+      "name_and_address": "Sims PLC USS Kramer FPO AA 81651"
+     },
+     "read": "Sims PLC"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": true
+  },
+  {
+   "file": "test-0020.jpg",
+   "invoice": "54394190",
+   "fields": {
+    "customer_name": {
+     "printed": {
+      "name_and_address": "Allen Inc USS Smith FPO AP 40020"
+     },
+     "read": "Allen Inc"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": false
+  },
+  {
+   "file": "test-0022.jpg",
+   "invoice": "32830026",
+   "fields": {
+    "supplier_name": {
+     "printed": {
+      "name_and_address": "907-77-8965"
+     },
+     "read": "George, Casey and Harris"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": true
+  },
+  {
+   "file": "Template49_Instance0.jpg",
+   "invoice": "INV/65-23/967",
+   "fields": {
+    "customer_name": {
+     "printed": "Jessica Acevedo",
+     "read": "Joseph Wagner"
+    }
+   },
+   "lines_printed": [],
+   "lines_read": [],
+   "flagged": true
+  },
+  {
+   "file": "test-0005.jpg",
+   "invoice": null,
+   "fields": {
+    "subtotal": {
+     "printed": "28182",
+     "read": "28.182"
+    },
+    "tax": {
+     "printed": "2818",
+     "read": "2.818"
+    },
+    "total": {
+     "printed": "31000",
+     "read": "31.00"
+    }
+   },
+   "lines_printed": [
+    [
+     "TRAD KY TOAST CARTE",
+     null,
+     null,
+     "28182"
+    ]
+   ],
+   "lines_read": [
+    [
+     "TRAD KY TOAST CARTE",
+     "1",
+     null,
+     "28.182"
+    ]
+   ],
+   "flagged": true
+  },
+  {
+   "file": "test-0070.jpg",
+   "invoice": null,
+   "fields": {},
+   "lines_printed": [
+    [
+     "UDANG RE",
+     null,
+     null,
+     "432000"
+    ],
+    [
+     "POCAI 3",
+     null,
+     null,
+     "222000"
+    ],
+    [
+     "GURAME FILLET M",
+     null,
+     null,
+     "163000"
+    ]
+   ],
+   "lines_read": [
+    [
+     "UDANG RE =*LARGE*==",
+     "2",
+     "216000.00",
+     "432000.00"
+    ],
+    [
+     "POCAI 3 =*MEDIUM*=",
+     "2",
+     "111000.00",
+     "222000.00"
+    ],
+    [
+     "GURAME FILLET M ASAM MANIS",
+     "1",
+     "163000.00",
+     "163000.00"
+    ]
+   ],
+   "flagged": true
+  }
+ ],
+ "volume": [],
+ "search": [
+  {
+   "question": "ink for the laser printer",
+   "first": false,
+   "rank": 3,
+   "shown": 10,
+   "right": 5,
+   "possible": 9
+  },
+  {
+   "question": "LAN hardware",
+   "first": false,
+   "rank": 2,
+   "shown": 9,
+   "right": 8,
+   "possible": 8
+  },
+  {
+   "question": "advice from an expert",
+   "first": false,
+   "rank": null,
+   "shown": 4,
+   "right": 0,
+   "possible": 9
+  },
+  {
+   "question": "Klebeband",
+   "first": false,
+   "rank": null,
+   "shown": 3,
+   "right": 0,
+   "possible": 10
+  },
+  {
+   "question": "hand protection at work",
+   "first": false,
+   "rank": 2,
+   "shown": 9,
+   "right": 7,
+   "possible": 7
+  },
+  {
+   "question": "inspection of the building plot",
+   "first": false,
+   "rank": null,
+   "shown": 3,
+   "right": 0,
+   "possible": 9
+  },
+  {
+   "question": "folletos",
+   "first": false,
+   "rank": null,
+   "shown": 2,
+   "right": 0,
+   "possible": 10
+  },
+  {
+   "question": "something to drink for the break room",
+   "first": false,
+   "rank": null,
+   "shown": 7,
+   "right": 0,
+   "possible": 10
+  },
+  {
+   "question": "accessory for my notebook computer",
+   "first": false,
+   "rank": 8,
+   "shown": 10,
+   "right": 2,
+   "possible": 9
+  },
+  {
+   "question": "Lagerregal",
+   "first": false,
+   "rank": null,
+   "shown": 4,
+   "right": 0,
+   "possible": 10
+  }
+ ],
+ "latency": [],
+ "comparisons": [],
+ "duplicates": [],
+ "broken": []
+}

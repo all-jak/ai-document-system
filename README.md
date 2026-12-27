@@ -12,7 +12,27 @@ AI Doc System reads invoices, receipts and ledgers, checks what they say, compar
 
 <!-- begin: summary -->
 
-*Not measured yet.*
+| What was read | Invoices | Fields right | Everything right |
+|---|---:|---:|---:|
+| Published scans of invoices | 26 | 98.3 % | 88.5 % |
+| Published pictures of made-up invoices | 10 | 98.5 % | 90 % |
+| Published photos of till receipts | 20 | 93.2 % | 90 % |
+| Layouts kept aside until the measurement, digital PDF | 18 | 95.1 % | 83.3 % |
+| The same layouts, scanned | 12 | 100 % | 83.3 % |
+| The same layouts, badly photographed | 6 | 95.8 % | 66.7 % |
+| Rows of ledgers: XLSX, XLS, CSV | 520 | 100 % | 100 % |
+
+| What else was measured | Result |
+|---|---:|
+| Invoices with something wrong that were sent to a person | 92.3 % of 26 |
+| The same for rows of ledgers | 100 % of 552 |
+| Healthy files processed | 100 % of 100 |
+| Healthy files that failed | 0 % |
+| Broken or unrelated files handled as intended | 15 of 15 |
+| Time for one digital page, one scanned page, one bad photo | 3.1 s, 10.0 s, 13 s |
+| Planted differences found, PDF or scan against another file | 100 % of 14, 0 false alarms |
+| Planted differences found, one ledger against another | 100 % of 2,093, 0 false alarms |
+| Searches with the right invoice first | 115 of 125 |
 
 <!-- end: summary -->
 
@@ -86,6 +106,15 @@ uv run --project backend python scripts/dev.py
 
 When everything runs, the script prints the address, three accounts (admin, reviewer, viewer) and a key for [other programs](#the-api). The first start downloads the language model for the search, about 240 MB. On Windows, unpack a [build of Redis](https://github.com/redis-windows/redis-windows/releases) into `.local/redis`.
 
+On Linux, the PostgreSQL from the Python packages crashes on some processors, such as the AMD EPYC 7763, because its pgvector uses instructions that they lack. `.local/dev/postgres/log` then says "Illegal instruction". Start the database in a container instead:
+
+```sh
+docker run --detach --name docintel-db --publish 127.0.0.1:5432:5432 --env POSTGRES_USER=docintel --env POSTGRES_PASSWORD=choose-one pgvector/pgvector:1.0.0-pg18-trixie
+export DOCINTEL_DATABASE_URL=postgresql+psycopg://docintel:choose-one@127.0.0.1:5432/docintel
+```
+
+The tests take the same address as `DOCINTEL_TEST_DATABASE_URL`.
+
 ### Try it
 
 Drop the files from [samples/](samples) into the inbox. Everything in them is made up. There is one of each kind the system has to cope with:
@@ -137,7 +166,7 @@ scripts/     start without Docker, run the tests, smoke test
 | Web app | [frontend/](frontend/src) and [DESIGN.md](DESIGN.md) |
 | Architecture diagram | [architecture.md](docs/architecture.md) |
 | Tests and their results | [backend/tests](backend/tests), [frontend/e2e](frontend/e2e) and [test-results.md](docs/test-results.md) |
-| Evaluation with measured numbers | [evaluation-report.md](docs/evaluation-report.md), still without numbers |
+| Evaluation with measured numbers | [evaluation-report.md](docs/evaluation-report.md), a small measurement |
 | Walkthrough of the running app | Not recorded yet |
 | AI prompts and disclosure | [ai-disclosure.md](docs/ai-disclosure.md) |
 
@@ -203,8 +232,9 @@ To measure again what the evaluation report says, see its [last section](docs/ev
 
 ## What to know before using it
 
-- **No real AI model has read a document yet.** There was no key for one while this was made. Everything around the model is tested, but how well it reads has not been measured, and the walkthrough has not been recorded. Both take nothing but a key.
-- **The Docker images have not been built yet.** There was no Docker on the computer this was made on. The same services ran there without containers, in production mode and behind the same proxy, and passed the smoke test above.
+- **How well it reads was measured with one model and about 150 invoices**, as the free access to it allowed no more. The walkthrough has not been recorded yet.
+- **Supplier and customer can be mixed up without anybody being told.** It happened in all three digital invoices of [one layout](docs/evaluation-report.md#is-a-person-told-when-something-is-wrong) that the prompts had not been tried out on.
+- **The Docker images have only run on GitHub's machines.** There, every change to `main` builds them, starts them with Compose and runs the smoke test above. There was no Docker on the computer this was made on, and no server has run them for longer.
 - **One invoice is read on each page.** If there are more, such as receipts that were scanned side by side, the others are named, and a person can type them in.
 - **A row of a ledger is only a duplicate within its own ledger.** The same entry in the ledgers of two months isn't reported, as it isn't paid because of that. A cross-check of the two finds it.
 - **No handwriting, for certain.** The OCR models are made for print. What only the AI model can make out in the picture is marked for a person to compare.

@@ -1,0 +1,1211 @@
+{
+ "made": {
+  "about": {
+   "measured": "2026-12-27 22:21",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {
+    "gemini-3.5-flash-lite": 560
+   },
+   "seconds": 370
+  },
+  "unseen-digital": {
+   "title": "6 layouts kept aside until the measurement, digital PDF",
+   "files": 18,
+   "pages": 20,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 18,
+   "all_right": 15,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 16,
+     "correctly blank": 2
+    },
+    "supplier_name": {
+     "correct": 15,
+     "wrong": 3
+    },
+    "customer_name": {
+     "correct": 14,
+     "correctly blank": 1,
+     "wrong": 3
+    },
+    "currency": {
+     "correct": 18
+    },
+    "invoice_date": {
+     "correct": 17,
+     "correctly blank": 1
+    },
+    "subtotal": {
+     "correct": 17,
+     "invented": 1
+    },
+    "tax": {
+     "correct": 17,
+     "correctly blank": 1
+    },
+    "total": {
+     "correct": 17,
+     "correctly blank": 1
+    }
+   },
+   "lines": {
+    "printed": 117,
+    "returned": 117,
+    "right": 117
+   },
+   "looks": {
+    "straight_through": 7,
+    "caught": 10,
+    "needless_looks": 1,
+    "slipped_through": 0
+   },
+   "problems": {
+    "line_amount_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "line_sum_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "missing_field:customer_name": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "missing_field:invoice_date": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "missing_field:invoice_number": {
+     "expected": 2,
+     "named": 2,
+     "flagged": 2
+    },
+    "missing_field:total": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "tax_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "total_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    }
+   },
+   "layouts": {
+    "carriage": {
+     "invoices": 3,
+     "all_right": 3
+    },
+    "inwords": {
+     "invoices": 3,
+     "all_right": 3
+    },
+    "payonline": {
+     "invoices": 3,
+     "all_right": 3
+    },
+    "qrrechnung": {
+     "invoices": 3,
+     "all_right": 3
+    },
+    "castelletto": {
+     "invoices": 3,
+     "all_right": 0
+    },
+    "kopbalk": {
+     "invoices": 3,
+     "all_right": 3
+    }
+   },
+   "seconds": 133.94,
+   "seconds_per_file": {
+    "count": 18,
+    "half": 38.8884,
+    "p95": 124.9766,
+    "longest": 132.9408
+   },
+   "called_duplicates": 0
+  },
+  "unseen-scanned": {
+   "title": "The same 6 layouts, scanned",
+   "files": 12,
+   "pages": 13,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 12,
+   "all_right": 10,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 12
+    },
+    "supplier_name": {
+     "correct": 12
+    },
+    "customer_name": {
+     "correct": 11,
+     "correctly blank": 1
+    },
+    "currency": {
+     "correct": 12
+    },
+    "invoice_date": {
+     "correct": 11,
+     "correctly blank": 1
+    },
+    "subtotal": {
+     "correct": 11,
+     "correctly blank": 1
+    },
+    "tax": {
+     "correct": 11,
+     "correctly blank": 1
+    },
+    "total": {
+     "correct": 12
+    }
+   },
+   "lines": {
+    "printed": 82,
+    "returned": 82,
+    "right": 79
+   },
+   "looks": {
+    "straight_through": 5,
+    "caught": 6,
+    "needless_looks": 0,
+    "slipped_through": 1
+   },
+   "problems": {
+    "line_amount_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "line_sum_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "missing_field:customer_name": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "missing_field:invoice_date": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "tax_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "total_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    }
+   },
+   "layouts": {
+    "carriage": {
+     "invoices": 2,
+     "all_right": 2
+    },
+    "inwords": {
+     "invoices": 2,
+     "all_right": 2
+    },
+    "payonline": {
+     "invoices": 2,
+     "all_right": 2
+    },
+    "qrrechnung": {
+     "invoices": 2,
+     "all_right": 1
+    },
+    "castelletto": {
+     "invoices": 2,
+     "all_right": 1
+    },
+    "kopbalk": {
+     "invoices": 2,
+     "all_right": 2
+    }
+   },
+   "reading": {
+    "words": 2515,
+    "right": 2428,
+    "numbers": 857,
+    "numbers_right": 811
+   },
+   "seconds": 85.32,
+   "seconds_per_file": {
+    "count": 12,
+    "half": 53.5023,
+    "p95": 81.4145,
+    "longest": 84.5548
+   },
+   "called_duplicates": 0
+  },
+  "unseen-photos": {
+   "title": "The same 6 layouts, badly photographed",
+   "files": 6,
+   "pages": 6,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 6,
+   "all_right": 4,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 4,
+     "correctly blank": 1,
+     "wrong": 1
+    },
+    "supplier_name": {
+     "correct": 6
+    },
+    "customer_name": {
+     "correct": 6
+    },
+    "currency": {
+     "correct": 6
+    },
+    "invoice_date": {
+     "correct": 6
+    },
+    "subtotal": {
+     "correct": 6
+    },
+    "tax": {
+     "correct": 6
+    },
+    "total": {
+     "invented": 1,
+     "correct": 5
+    }
+   },
+   "lines": {
+    "printed": 24,
+    "returned": 24,
+    "right": 23
+   },
+   "looks": {
+    "straight_through": 0,
+    "caught": 4,
+    "needless_looks": 2,
+    "slipped_through": 0
+   },
+   "problems": {
+    "missing_field:invoice_number": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "missing_field:total": {
+     "expected": 1,
+     "named": 0,
+     "flagged": 1
+    },
+    "total_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    }
+   },
+   "layouts": {
+    "carriage": {
+     "invoices": 1,
+     "all_right": 0
+    },
+    "inwords": {
+     "invoices": 1,
+     "all_right": 1
+    },
+    "payonline": {
+     "invoices": 1,
+     "all_right": 1
+    },
+    "qrrechnung": {
+     "invoices": 1,
+     "all_right": 1
+    },
+    "castelletto": {
+     "invoices": 1,
+     "all_right": 0
+    },
+    "kopbalk": {
+     "invoices": 1,
+     "all_right": 1
+    }
+   },
+   "reading": {
+    "words": 1127,
+    "right": 783,
+    "numbers": 356,
+    "numbers_right": 268
+   },
+   "seconds": 59.97,
+   "seconds_per_file": {
+    "count": 6,
+    "half": 39.3465,
+    "p95": 58.3774,
+    "longest": 59.4388
+   },
+   "called_duplicates": 0
+  },
+  "forms": {
+   "title": "Workbooks laid out like an invoice",
+   "files": 4,
+   "pages": 0,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 4,
+   "all_right": 4,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 4
+    },
+    "supplier_name": {
+     "correct": 4
+    },
+    "customer_name": {
+     "correct": 4
+    },
+    "currency": {
+     "correct": 4
+    },
+    "invoice_date": {
+     "correct": 3,
+     "correctly blank": 1
+    },
+    "subtotal": {
+     "correct": 4
+    },
+    "tax": {
+     "correctly blank": 1,
+     "correct": 3
+    },
+    "total": {
+     "correct": 4
+    }
+   },
+   "lines": {
+    "printed": 13,
+    "returned": 13,
+    "right": 13
+   },
+   "looks": {
+    "straight_through": 2,
+    "caught": 2,
+    "needless_looks": 0,
+    "slipped_through": 0
+   },
+   "problems": {
+    "line_amount_mismatch": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    },
+    "missing_field:invoice_date": {
+     "expected": 1,
+     "named": 1,
+     "flagged": 1
+    }
+   },
+   "seconds": 17.82,
+   "seconds_per_file": {
+    "count": 4,
+    "half": 12.0224,
+    "p95": 16.7159,
+    "longest": 17.3742
+   },
+   "called_duplicates": 0
+  },
+  "ledgers": {
+   "title": "Ledgers with one invoice in each row: XLSX, XLS, CSV",
+   "files": 3,
+   "pages": 0,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 520,
+   "all_right": 520,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 507,
+     "correctly blank": 13
+    },
+    "supplier_name": {
+     "correct": 520
+    },
+    "customer_name": {
+     "correct": 520
+    },
+    "currency": {
+     "correct": 520
+    },
+    "invoice_date": {
+     "correct": 507,
+     "correctly blank": 13
+    },
+    "subtotal": {
+     "correct": 520
+    },
+    "tax": {
+     "correct": 503,
+     "correctly blank": 17
+    },
+    "total": {
+     "correct": 507,
+     "correctly blank": 13
+    }
+   },
+   "lines": {
+    "printed": 0,
+    "returned": 0,
+    "right": 0
+   },
+   "looks": {
+    "straight_through": 468,
+    "caught": 52,
+    "needless_looks": 0,
+    "slipped_through": 0
+   },
+   "problems": {
+    "missing_field:invoice_date": {
+     "expected": 13,
+     "named": 13,
+     "flagged": 13
+    },
+    "missing_field:invoice_number": {
+     "expected": 13,
+     "named": 13,
+     "flagged": 13
+    },
+    "missing_field:total": {
+     "expected": 13,
+     "named": 13,
+     "flagged": 13
+    },
+    "total_mismatch": {
+     "expected": 13,
+     "named": 13,
+     "flagged": 13
+    }
+   },
+   "seconds": 60.03,
+   "seconds_per_file": {
+    "count": 3,
+    "half": 59.286,
+    "p95": 59.7473,
+    "longest": 59.7986
+   },
+   "called_duplicates": 0
+  }
+ },
+ "public": {
+  "about": {
+   "measured": "2026-12-27 22:26",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {
+    "gemini-3.5-flash-lite": 56
+   },
+   "seconds": 296
+  },
+  "public-invoices": {
+   "title": "Public set of invoice scans (test part)",
+   "files": 26,
+   "pages": 26,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 26,
+   "all_right": 23,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 26
+    },
+    "supplier_name": {
+     "correct": 25,
+     "wrong": 1
+    },
+    "customer_name": {
+     "correct": 24,
+     "wrong": 2
+    },
+    "invoice_date": {
+     "correct": 26
+    },
+    "subtotal": {
+     "correct": 26
+    },
+    "tax": {
+     "correct": 26
+    },
+    "total": {
+     "correct": 25
+    }
+   },
+   "lines": {
+    "printed": 106,
+    "returned": 106,
+    "right": 106
+   },
+   "looks": {
+    "straight_through": 17,
+    "caught": 2,
+    "needless_looks": 6,
+    "slipped_through": 1
+   },
+   "problems": {},
+   "seconds": 158.42,
+   "seconds_per_file": {
+    "count": 26,
+    "half": 94.1731,
+    "p95": 151.4463,
+    "longest": 157.1396
+   },
+   "called_duplicates": 0
+  },
+  "public-layouts": {
+   "title": "Public set of made-up invoices: the ten layouts of its test part",
+   "files": 10,
+   "pages": 10,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 10,
+   "all_right": 9,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 8,
+     "correctly blank": 2
+    },
+    "supplier_name": {
+     "correct": 9
+    },
+    "customer_name": {
+     "correct": 9,
+     "wrong": 1
+    },
+    "invoice_date": {
+     "correct": 10
+    },
+    "subtotal": {
+     "correct": 9,
+     "correctly blank": 1
+    },
+    "tax": {
+     "correct": 5,
+     "correctly blank": 4
+    },
+    "total": {
+     "correct": 9,
+     "correctly blank": 1
+    }
+   },
+   "lines": {
+    "printed": 0,
+    "returned": 0,
+    "right": 0
+   },
+   "seconds": 47.32,
+   "seconds_per_file": {
+    "count": 10,
+    "half": 29.4022,
+    "p95": 44.0959,
+    "longest": 46.029
+   },
+   "called_duplicates": 0
+  },
+  "public-receipts": {
+   "title": "Public set of photographed till receipts (test part)",
+   "files": 20,
+   "pages": 20,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 20,
+   "all_right": 18,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "subtotal": {
+     "correct": 13,
+     "wrong": 1
+    },
+    "tax": {
+     "correct": 9,
+     "wrong": 1
+    },
+    "total": {
+     "correct": 19,
+     "wrong": 1
+    }
+   },
+   "lines": {
+    "printed": 59,
+    "returned": 59,
+    "right": 55
+   },
+   "seconds": 88.33,
+   "seconds_per_file": {
+    "count": 20,
+    "half": 46.1272,
+    "p95": 83.276,
+    "longest": 87.112
+   },
+   "called_duplicates": 0
+  }
+ },
+ "volume": {
+  "about": {
+   "measured": "2026-12-27 22:28",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {
+    "gemini-3.5-flash-lite": 9780
+   },
+   "seconds": 147
+  },
+  "csv": {
+   "title": "A CSV file of 5,000 rows",
+   "files": 1,
+   "pages": 0,
+   "failed": 0,
+   "pages_lost": 0,
+   "invoices": 5000,
+   "all_right": 5000,
+   "absent": 0,
+   "made_up": 0,
+   "fields": {
+    "invoice_number": {
+     "correct": 4875,
+     "correctly blank": 125
+    },
+    "supplier_name": {
+     "correct": 5000
+    },
+    "customer_name": {
+     "correct": 5000
+    },
+    "currency": {
+     "correct": 5000
+    },
+    "invoice_date": {
+     "correct": 4875,
+     "correctly blank": 125
+    },
+    "subtotal": {
+     "correct": 5000
+    },
+    "tax": {
+     "correct": 4791,
+     "correctly blank": 209
+    },
+    "total": {
+     "correct": 4875,
+     "correctly blank": 125
+    }
+   },
+   "lines": {
+    "printed": 0,
+    "returned": 0,
+    "right": 0
+   },
+   "looks": {
+    "straight_through": 4500,
+    "caught": 500,
+    "needless_looks": 0,
+    "slipped_through": 0
+   },
+   "problems": {
+    "missing_field:invoice_date": {
+     "expected": 125,
+     "named": 125,
+     "flagged": 125
+    },
+    "missing_field:invoice_number": {
+     "expected": 125,
+     "named": 125,
+     "flagged": 125
+    },
+    "missing_field:total": {
+     "expected": 125,
+     "named": 125,
+     "flagged": 125
+    },
+    "total_mismatch": {
+     "expected": 125,
+     "named": 125,
+     "flagged": 125
+    }
+   },
+   "seconds": 19.2,
+   "seconds_until_searchable": 66.7,
+   "bytes": 447468
+  },
+  "csv-against-ledger": {
+   "title": "A CSV file of 5,000 rows against a ledger of the same invoices",
+   "left": 5000,
+   "right": 4780,
+   "seconds": 2.214,
+   "pairs": 4768,
+   "pairs_right": 4768,
+   "planted": 2093,
+   "found": 2093,
+   "false_alarms": 0
+  }
+ },
+ "search": {
+  "about": {
+   "measured": "2026-12-27 22:28",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {},
+   "seconds": 10
+  },
+  "invoices": 10396,
+  "kinds": {
+   "number": {
+    "questions": 40,
+    "first_right": 40,
+    "found": 40,
+    "answered": 40,
+    "shown": 74,
+    "right": 74,
+    "possible": 74
+   },
+   "supplier": {
+    "questions": 25,
+    "first_right": 25,
+    "found": 25,
+    "answered": 25,
+    "shown": 196,
+    "right": 70,
+    "possible": 72
+   },
+   "amount": {
+    "questions": 25,
+    "first_right": 25,
+    "found": 25,
+    "answered": 25,
+    "shown": 43,
+    "right": 43,
+    "possible": 43
+   },
+   "goods": {
+    "questions": 10,
+    "first_right": 10,
+    "found": 10,
+    "answered": 10,
+    "shown": 95,
+    "right": 94,
+    "possible": 94
+   },
+   "other words": {
+    "questions": 25,
+    "first_right": 15,
+    "found": 19,
+    "answered": 25,
+    "shown": 202,
+    "right": 147,
+    "possible": 225
+   },
+   "unrelated": {
+    "questions": 15,
+    "first_right": 0,
+    "found": 0,
+    "answered": 12,
+    "shown": 58,
+    "right": 0,
+    "possible": 0
+   }
+  },
+  "seconds": {
+   "count": 140,
+   "half": 0.0411,
+   "p95": 0.0852,
+   "longest": 0.7645
+  }
+ },
+ "latency": {
+  "about": {
+   "measured": "2026-12-27 22:30",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {},
+   "seconds": 117
+  },
+  "files": {
+   "digital": {
+    "title": "A digital PDF of one page",
+    "ready": {
+     "count": 3,
+     "half": 3.1052,
+     "p95": 3.3886,
+     "longest": 3.4201
+    },
+    "searchable": {
+     "count": 3,
+     "half": 3.1825,
+     "p95": 3.5525,
+     "longest": 3.5936
+    }
+   },
+   "scan": {
+    "title": "A scanned page",
+    "ready": {
+     "count": 3,
+     "half": 9.9908,
+     "p95": 10.2274,
+     "longest": 10.2537
+    },
+    "searchable": {
+     "count": 3,
+     "half": 10.0651,
+     "p95": 10.3038,
+     "longest": 10.3303
+    }
+   },
+   "photo": {
+    "title": "A bad photo",
+    "ready": {
+     "count": 3,
+     "half": 12.5904,
+     "p95": 13.2432,
+     "longest": 13.3157
+    },
+    "searchable": {
+     "count": 3,
+     "half": 12.7083,
+     "p95": 13.3241,
+     "longest": 13.3925
+    }
+   },
+   "workbook": {
+    "title": "An Excel workbook",
+    "ready": {
+     "count": 3,
+     "half": 5.7003,
+     "p95": 6.1939,
+     "longest": 6.2488
+    },
+    "searchable": {
+     "count": 3,
+     "half": 5.7735,
+     "p95": 6.2734,
+     "longest": 6.3289
+    }
+   }
+  },
+  "requests": {
+   "The list of documents": {
+    "count": 50,
+    "half": 0.0212,
+    "p95": 0.0303,
+    "longest": 0.036
+   },
+   "One document": {
+    "count": 50,
+    "half": 0.017,
+    "p95": 0.0215,
+    "longest": 0.0274
+   },
+   "One invoice with everything that was read": {
+    "count": 50,
+    "half": 0.0132,
+    "p95": 0.0172,
+    "longest": 0.0199
+   },
+   "Numbers for the overview": {
+    "count": 50,
+    "half": 0.0174,
+    "p95": 0.0202,
+    "longest": 0.0215
+   },
+   "A search by number": {
+    "count": 50,
+    "half": 0.0272,
+    "p95": 0.033,
+    "longest": 0.0356
+   },
+   "A search by meaning": {
+    "count": 50,
+    "half": 0.0468,
+    "p95": 0.0556,
+    "longest": 0.0647
+   },
+   "A list with filters": {
+    "count": 50,
+    "half": 0.0146,
+    "p95": 0.0201,
+    "longest": 0.0235
+   }
+  },
+  "at_once": {
+   "clients": 8,
+   "per_second": 64,
+   "count": 700,
+   "half": 0.113,
+   "p95": 0.2315,
+   "longest": 0.3957
+  }
+ },
+ "comparisons": {
+  "about": {
+   "measured": "2026-12-27 22:35",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {
+    "gemini-3.5-flash-lite": 51
+   },
+   "seconds": 269
+  },
+  "pdf-excel": {
+   "title": "A digital PDF against an Excel ledger",
+   "left": 12,
+   "right": 13,
+   "seconds": 0.051,
+   "pairs": 12,
+   "pairs_right": 12,
+   "planted": 8,
+   "found": 8,
+   "false_alarms": 0
+  },
+  "scan-csv": {
+   "title": "A scanned PDF against a CSV ledger",
+   "left": 6,
+   "right": 7,
+   "seconds": 0.047,
+   "pairs": 6,
+   "pairs_right": 6,
+   "planted": 3,
+   "found": 3,
+   "false_alarms": 0
+  },
+  "pdf-pdf": {
+   "title": "A digital PDF against another one, line by line",
+   "left": 6,
+   "right": 7,
+   "seconds": 0.035,
+   "pairs": 6,
+   "pairs_right": 6,
+   "planted": 3,
+   "found": 3,
+   "false_alarms": 0
+  }
+ },
+ "duplicates": {
+  "about": {
+   "measured": "2026-12-27 22:36",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {
+    "gemini-3.5-flash-lite": 6
+   },
+   "seconds": 93
+  },
+  "files_again": 3,
+  "files_recognised": 3,
+  "scans_of_known_invoices": 3,
+  "scans_recognised": 3
+ },
+ "broken": {
+  "about": {
+   "measured": "2026-12-27 22:37",
+   "commit": "320a6dd",
+   "machine": "Intel Core i5-4570R, 4 cores, 8 GB of memory, Windows 10",
+   "seed": 30000,
+   "models": {
+    "gemini-3.5-flash-lite": 1
+   },
+   "seconds": 23
+  },
+  "files": [
+   {
+    "what": "An empty file",
+    "expected": "rejected",
+    "ended": "rejected",
+    "codes": [
+     "empty_file"
+    ],
+    "message": "The file is empty.",
+    "right": true
+   },
+   {
+    "what": "A Word document",
+    "expected": "rejected",
+    "ended": "rejected",
+    "codes": [
+     "unsupported_type"
+    ],
+    "message": ".docx can't be processed. Upload a PDF, JPG, PNG, TIFF, XLSX, XLS or CSV file.",
+    "right": true
+   },
+   {
+    "what": "A program named .pdf",
+    "expected": "rejected",
+    "ended": "rejected",
+    "codes": [
+     "type_mismatch"
+    ],
+    "message": "The file is named .pdf, but it contains something else.",
+    "right": true
+   },
+   {
+    "what": "A picture named .xlsx",
+    "expected": "rejected",
+    "ended": "rejected",
+    "codes": [
+     "type_mismatch"
+    ],
+    "message": "The file is named .xlsx, but it contains a JPEG image.",
+    "right": true
+   },
+   {
+    "what": "A PDF of which a third arrived",
+    "expected": "failed",
+    "ended": "failed",
+    "codes": [
+     "corrupt_file"
+    ],
+    "message": "The PDF is damaged and can't be opened.",
+    "right": true
+   },
+   {
+    "what": "A PDF with a password",
+    "expected": "failed",
+    "ended": "failed",
+    "codes": [
+     "password_protected"
+    ],
+    "message": "The PDF is password-protected. Upload a copy without a password.",
+    "right": true
+   },
+   {
+    "what": "A photo that was cut off",
+    "expected": "failed",
+    "ended": "failed",
+    "codes": [
+     "unreadable"
+    ],
+    "message": "The image is damaged and can't be opened.",
+    "right": true
+   },
+   {
+    "what": "A few bytes with the signature of a PNG",
+    "expected": "failed",
+    "ended": "failed",
+    "codes": [
+     "corrupt_file"
+    ],
+    "message": "The image is damaged and can't be opened.",
+    "right": true
+   },
+   {
+    "what": "A picture of 900 million pixels in 110 KB",
+    "expected": "failed",
+    "ended": "failed",
+    "codes": [
+     "image_too_large"
+    ],
+    "message": "The image has too many pixels.",
+    "right": true
+   },
+   {
+    "what": "A workbook that was cut off",
+    "expected": "failed",
+    "ended": "failed",
+    "codes": [
+     "corrupt_file"
+    ],
+    "message": "The workbook is damaged and can't be opened.",
+    "right": true
+   },
+   {
+    "what": "A workbook that unpacks to a gigabyte",
+    "expected": "failed",
+    "ended": "failed",
+    "codes": [
+     "expands_too_much"
+    ],
+    "message": "The workbook is too large once unpacked.",
+    "right": true
+   },
+   {
+    "what": "A PDF with one damaged page of four",
+    "expected": "needs_review",
+    "ended": "needs_review",
+    "codes": [
+     "unreadable_pages"
+    ],
+    "message": "Page 3 could not be read and is missing from the results.",
+    "right": true
+   },
+   {
+    "what": "A PDF with an empty page",
+    "expected": "needs_review",
+    "ended": "needs_review",
+    "codes": [
+     "no_invoice_found"
+    ],
+    "message": "No invoice was found in this document.",
+    "right": true
+   },
+   {
+    "what": "A letter that is not an invoice",
+    "expected": "needs_review",
+    "ended": "needs_review",
+    "codes": [
+     "no_invoice_found"
+    ],
+    "message": "No invoice was found in this document. Its text can still be searched.",
+    "right": true
+   },
+   {
+    "what": "A table without invoices",
+    "expected": "needs_review",
+    "ended": "needs_review",
+    "codes": [
+     "no_invoice_found"
+    ],
+    "message": "No invoice was found in this document. Its text can still be searched.",
+    "right": true
+   }
+  ],
+  "works_afterwards": true
+ }
+}
