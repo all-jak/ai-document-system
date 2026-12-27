@@ -85,7 +85,16 @@ def test_deleting_twice_is_harmless(storage):
     assert error.value.code == "file_missing"
 
 
-@pytest.mark.parametrize("key", ["../secret.txt", "ab/../../secret.txt", "/etc/passwd", "C:/x"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "../secret.txt",
+        "ab/../../secret.txt",
+        "/etc/passwd",
+        # Elsewhere "C:" is an ordinary folder name, which stays inside.
+        pytest.param("C:/x", marks=pytest.mark.skipif(os.name != "nt", reason="needs drives")),
+    ],
+)
 def test_keys_cannot_leave_the_storage_folder(storage, tmp_path, key):
     (tmp_path / "secret.txt").write_text("secret")
     with pytest.raises(ValueError, match="key"), storage.local(key):

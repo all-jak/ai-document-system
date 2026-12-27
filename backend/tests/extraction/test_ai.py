@@ -155,10 +155,15 @@ def test_an_answer_that_never_fits_is_not_used(make_assistant):
 
 def test_no_more_questions_are_asked_at_once_than_allowed(make_assistant):
     waiting, most = [], []
+    together = asyncio.Barrier(3)
 
     async def respond(_, info):
         waiting.append(1)
         most.append(len(waiting))
+        # Stay until three are under way, however late the others arrive, and then a moment
+        # longer, in which a fourth would show if it were let in.
+        async with asyncio.timeout(10):
+            await together.wait()
         await asyncio.sleep(0.01)
         waiting.pop()
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, BLUE)])
