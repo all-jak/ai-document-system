@@ -2,7 +2,7 @@
 
 # One image for the API, the workers, the scheduler and the command line tool.
 
-FROM python:3.14-slim-trixie AS builder
+FROM python:3.15-slim-trixie AS builder
 COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /bin/
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 RUN .venv/bin/docintel fetch-models
 
 
-FROM python:3.14-slim-trixie
+FROM python:3.15-slim-trixie
 RUN useradd --uid 10001 --create-home docintel \
     && install --directory --owner docintel --group docintel /data/files
 COPY --from=builder /app/.venv /app/.venv
