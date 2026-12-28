@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import cached_property
 from itertools import pairwise
+from operator import itemgetter
 from statistics import fmean, median_low
 from typing import Any, Self
 
@@ -84,11 +85,14 @@ def text_of(words: Iterable[Word]) -> str:
 def _in_lines(words: Sequence[Word], aspect: float) -> list[list[Word]]:
     """Words on the same height, from top to bottom, and last what is printed across them.
 
-    ``aspect`` is the height of the page divided by its width.
+    ``aspect`` is the height of the page divided by its width. Large text that stands on a line of
+    its own is listed where it begins, not at its middle: a smaller heading beside it, which
+    begins a little lower, would otherwise come first and seem to be the heading of that text.
     """
     slanted = _by_distance([word for word in words if word.slanted], aspect)
-    lines, across = _sort_out([word for word in words if not word.slanted], aspect)
-    return [*sorted(lines, key=_middle), *across, *slanted]
+    lines, large, across = _sort_out([word for word in words if not word.slanted], aspect)
+    placed = [(_middle(line), line) for line in lines] + [(_top(line), line) for line in large]
+    return [*(line for _, line in sorted(placed, key=itemgetter(0))), *across, *slanted]
 
 
 def _by_distance(words: Sequence[Word], aspect: float) -> list[list[Word]]:
@@ -109,27 +113,31 @@ def _by_distance(words: Sequence[Word], aspect: float) -> list[list[Word]]:
     return texts
 
 
-def _sort_out(words: Sequence[Word], aspect: float) -> tuple[list[list[Word]], list[list[Word]]]:
-    """Lines, and what is printed across them, such as "PAID".
+def _sort_out(
+    words: Sequence[Word], aspect: float
+) -> tuple[list[list[Word]], list[list[Word]], list[list[Word]]]:
+    """Lines, large text on lines of its own, and what is printed across them, such as "PAID".
 
     A title or a watermark is as high as several lines. It must not turn them into one, so
     lines are made of the other words first.
     """
     if not words:
-        return [], []
+        return [], [], []
     limit = LARGE * median_low(word.y1 - word.y0 for word in words)
     usual = [word for word in words if word.y1 - word.y0 <= limit]
     lines = _by_overlap(usual)
-    larger, across = _sort_out([word for word in words if word.y1 - word.y0 > limit], aspect)
+    of_the_larger, apart_of_them, across = _sort_out(
+        [word for word in words if word.y1 - word.y0 > limit], aspect
+    )
     apart = []
-    for large in larger:
+    for large in [*of_the_larger, *apart_of_them]:
         if any(_covers(word, other) for word in large for other in usual):
             across.append(large)
         elif line := _line_beside(large, lines, aspect):
             line += large
         else:
             apart.append(large)
-    return [*lines, *apart], across
+    return lines, apart, across
 
 
 def _by_overlap(words: Sequence[Word]) -> list[list[Word]]:
@@ -155,6 +163,10 @@ def _covers(word: Word, other: Word) -> bool:
 
 def _middle(line: Sequence[Word]) -> float:
     return fmean(word.middle for word in line)
+
+
+def _top(line: Sequence[Word]) -> float:
+    return min(word.y0 for word in line)
 
 
 def _line_beside(

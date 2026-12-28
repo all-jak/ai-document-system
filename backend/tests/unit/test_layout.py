@@ -143,7 +143,16 @@ def test_a_large_title_stands_alone_beside_other_text():
     assert sized(TITLE, ("Acme", 0.25, 0.12, 0.013)).text == "INVOICE\nAcme"
     assert sized(TITLE, ("120.00", 0.25, 0.12, 0.013)).text == "INVOICE\n120.00"
     assert sized(TITLE, ("#10442", 0.6, 0.12, 0.013)).text == "INVOICE\n#10442"
-    assert sized(TITLE, *ADDRESS).text == "Acme\nINVOICE\n12 Oak"
+    assert sized(TITLE, *ADDRESS).text == "INVOICE\nAcme\n12 Oak"
+
+
+def test_large_text_is_listed_where_it_begins_not_at_its_middle():
+    # The heading of a box on the right must not come in front of the large name on the left:
+    # it would read as the heading of that name.
+    heading = [("Bill", 0.6, 0.092, 0.01), ("to", 0.625, 0.092, 0.01)]
+    below = [("Quay", 0.06, 0.12, 0.01), ("Globex", 0.6, 0.12, 0.01)]
+    page = sized(*heading, ("Northwind", 0.06, 0.09, 0.024), *below)
+    assert page.text == "Northwind\nBill to\nQuay  Globex"
 
 
 def scanned(*words, digit=0.36):
