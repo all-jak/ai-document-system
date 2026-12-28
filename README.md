@@ -233,7 +233,7 @@ To measure again what the evaluation report says, see its [last section](docs/ev
 ## What to know before using it
 
 - **How well it reads was measured with one model and about 150 invoices**, as the free access to it allowed no more. The walkthrough has not been recorded yet.
-- **Supplier and customer can be mixed up without anybody being told.** It happened in all three digital invoices of [one layout](docs/evaluation-report.md#is-a-person-told-when-something-is-wrong) that the prompts had not been tried out on.
+- **Supplier and customer can still be mixed up.** The measurement found it in [one layout](docs/evaluation-report.md#is-a-person-told-when-something-is-wrong), and the cause has been fixed since. A swap for another reason is only noticed if an e-mail or web address on the page carries the customer's name and none the supplier's.
 - **The Docker images have only run on GitHub's machines.** There, every change to `main` builds them, starts them with Compose and runs the smoke test above. There was no Docker on the computer this was made on, and no server has run them for longer.
 - **One invoice is read on each page.** If there are more, such as receipts that were scanned side by side, the others are named, and a person can type them in.
 - **A row of a ledger is only a duplicate within its own ledger.** The same entry in the ledgers of two months isn't reported, as it isn't paid because of that. A cross-check of the two finds it.

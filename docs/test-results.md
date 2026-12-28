@@ -15,6 +15,8 @@ On 27 December 2026 everything also passed [on GitHub](https://github.com/all-ja
 
 The first runs there failed. Two tests relied on Windows paths and on a fast machine, and were corrected. The PostgreSQL that comes with the Python packages crashed on some of the machines, because its pgvector uses instructions that their processors lack. The workflow now uses the image from [compose.yaml](../compose.yaml).
 
+On 28 December 2026, after supplier and customer had been seen swapped and that was fixed, the backend ran again on the first computer: 2,118 tests without services and 412 with PostgreSQL and Redis, all passed. So did the 713 tests of the web app. The browser tests were not run again there.
+
 **The AI model in these tests is a stand-in.** It answers in the way a provider does, through the same library and over the same protocol, with answers that are known beforehand. So the tests show that the system does the right thing with an answer, not that a real model gives a good one. That is what the [evaluation](evaluation-report.md) is for. PostgreSQL, Redis and the OCR are the real ones.
 
 ## What the backend tests cover

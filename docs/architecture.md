@@ -87,6 +87,8 @@ Spreadsheets take a shorter way. The AI model looks at a part of each sheet and 
 
 **Stamps and watermarks.** Words that stand at an angle, or that are much larger than the text they cross, are kept apart from it. A "PAID" across the page can't break up the amounts below it, and it is never taken for the supplier.
 
+**Large names and titles.** Much larger text on a line of its own comes in the text where it begins, not at its middle. Otherwise a small heading that stands beside a large company name, such as that of the box for the customer, comes first and reads as the heading of the name.
+
 **pypdfium2 for PDFs.** PDFium is the engine in Chrome, so it copes with the files that suppliers really send. Its licence is permissive. PyMuPDF is AGPL, which a company would have to buy out of.
 
 **calamine for spreadsheets.** It opens XLSX as well as XLS, which openpyxl doesn't, and reads 20,000 rows in 0.2 s, where openpyxl takes 1.9 s. The assignment also names pandas. That makes a table with one type for each column out of everything, but an invoice laid out in a sheet is no table, and the invoice number 00123 must not become 123.
@@ -111,7 +113,7 @@ An answer has to follow a schema. If it doesn't, or if it contradicts itself, su
 
 1. **Grounding.** Each value is looked up on the page, first on the line that the model named. The values of a line item have to stand on lines that belong to no other item, so a price can't slip in from the item above. If a value isn't there, the model gets one chance to correct itself. What still can't be found is rejected, and a person is told what was suggested. On a scan, the model may have read better than the OCR: what differs from the recognised text by a letter, or stands in the picture only, is kept but marked for a person. A number of which only the marks differ is kept too, and is certain as soon as a sum proves it, because OCR takes commas for dots in a blurred picture. This step is also what makes instructions hidden in a document harmless: the model has no tools, and whatever it is talked into saying has to be printed on the page, or is marked for a person if the page is a scan.
 2. **Interpreting.** "1.234,50 €" and "3 April 2026" become an amount and a date. How a document writes its numbers is decided once for the whole document, from all of its amounts.
-3. **Certainty.** A value is certain if the page is legible or if the arithmetic proves it: an amount that fits into a sum was read correctly, however faint the print. Otherwise it is marked as uncertain and a person is asked. The same goes for everything that the model itself has doubts about, and people see the reason it gave.
+3. **Certainty.** A value is certain if the page is legible or if the arithmetic proves it: an amount that fits into a sum was read correctly, however faint the print. Otherwise it is marked as uncertain and a person is asked. The same goes for everything that the model itself has doubts about, and people see the reason it gave. Supplier and customer are both questioned if the e-mail and web addresses on the pages carry the customer's name and none the supplier's, as a business prints its own.
 
 ### What could mean two things
 
