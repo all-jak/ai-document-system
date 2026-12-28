@@ -5,6 +5,7 @@ from docintel.domain.identity import (
     company_key,
     company_similarity,
     is_cut_short,
+    is_in_address,
     is_same_name,
     is_shortened,
     loose_number_key,
@@ -159,3 +160,22 @@ def test_a_number_may_lack_its_beginning(one, other):
 def test_other_numbers_are_not_cut_short(one, other):
     assert not is_cut_short(one, other)
     assert not is_cut_short(other, one)
+
+
+@pytest.mark.parametrize(
+    ("name", "address", "expected"),
+    [
+        ("Tropea-Lovato s.r.l.", "tropealovato.example", True),
+        ("Acme Trading Ltd", "acme.co.uk", True),
+        ("Acme Trading Ltd", "mail.acmetrading.example", True),
+        ("Acme Ltd", "acmeparts.example", True),
+        ("Cantón e Hijos S.L.", "canton.example", True),
+        ("Müller GmbH", "mueller.example", True),
+        ("Acme Trading Ltd", "trading.example", False),
+        ("The Old Mill Ltd", "the.example", False),
+        ("Acme Ltd", "globex.example", False),
+        ("", "acme.example", False),
+    ],
+)
+def test_whether_a_web_address_carries_a_company_name(name, address, expected):
+    assert is_in_address(name, address) is expected

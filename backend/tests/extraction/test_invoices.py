@@ -514,3 +514,43 @@ def test_the_log_tells_to_which_file_each_part_belongs(make_assistant):
     with bound_contextvars(document="a file"):
         read_invoice(assistant, long_document())
     assert seen == [{"document": "a file"}] * 5
+
+
+# --- Who is who --------------------------------------------------------------------
+
+TWO_BUSINESSES = """
+    Northwind Traders Ltd            Globex GmbH
+    1 Quay Street                    5 Harbour Road
+"""
+
+
+def names_of(read, contact, supplier="Northwind Traders Ltd", customer="Globex GmbH"):
+    page = draw(TWO_BUSINESSES.rstrip() + f"\n    {contact}\n")
+    answer = invoice_answer(supplier_name=at(1, supplier), customer_name=at(1, customer))
+    raw, _ = read([page], answer)
+    return raw.supplier_name, raw.customer_name
+
+
+@pytest.mark.parametrize("contact", ["accounts@northwind.example", "www.northwind-traders.example"])
+def test_names_are_doubted_if_the_addresses_carry_only_the_name_of_the_customer(read, contact):
+    # The page is Northwind's, so an answer that has it as the customer is likely swapped.
+    supplier, customer = names_of(read, contact, "Globex GmbH", "Northwind Traders Ltd")
+
+    assert supplier.doubt == customer.doubt
+    assert "northwind" in supplier.doubt
+    assert (supplier.text, customer.text) == ("Globex GmbH", "Northwind Traders Ltd")
+
+
+@pytest.mark.parametrize(
+    "contact",
+    [
+        "accounts@northwind.example",
+        "accounts@northwind.example  Your copy goes to ap@globex.example",
+        "info@ntl-group.example",
+        "Call 0800 555 463",
+    ],
+)
+def test_names_are_taken_as_read_if_nothing_speaks_against_them(read, contact):
+    supplier, customer = names_of(read, contact)
+
+    assert (supplier.doubt, customer.doubt) == (None, None)

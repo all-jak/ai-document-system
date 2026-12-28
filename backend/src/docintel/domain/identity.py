@@ -85,6 +85,10 @@ _LEGAL_FORMS = frozenset(
 )
 _AT_THE_END = frozenset({"asa", "eg", "ek", "ev", "na", "se"})
 """Legal forms that are also ordinary words or initials in front of a name."""
+_SHORTEST_IN_ADDRESS = 4
+"""A shorter beginning of a name, such as "the", says nothing about an address."""
+_SPELLED_OUT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "å": "aa", "ø": "oe", "æ": "ae"})
+"""How web addresses write the letters that they can't take."""
 _PARTS = re.compile(r"[^\W\d_]+|\d+")
 _INITIALS = re.compile(r"\b(?:\w\.){2,}\w?|\b(?:\w\. ){1,3}\w\.$|\b[a-z][./][a-z](?=\.?$)", re.I)
 """A legal form in single letters: "s.r.l.", "S. A.", "A/S"."""
@@ -156,6 +160,23 @@ def is_shortened(one: str | None, other: str | None) -> bool:
     """Whether one of two names lacks words of the other: "Oakline" for "Oakline Paper Ltd"."""
     fewer, more = sorted(({*(company_key(name) or "").split()} for name in (one, other)), key=len)
     return bool(fewer) and fewer < more
+
+
+def is_in_address(name: str | None, domain: str) -> bool:
+    """Whether the domain of a mailbox or a website carries a company's name, as
+    "tropealovato.example" does that of "Tropea-Lovato s.r.l."."""
+    # The ending, such as "com", names nobody.
+    labels = ["".join(filter(str.isalnum, _plain(label).casefold())) for label in domain.split(".")]
+    for spelled in (name or "", (name or "").casefold().translate(_SPELLED_OUT)):
+        words = (company_key(spelled) or "").split()
+        starts = {"".join(words[:count]) for count in range(1, len(words) + 1)}
+        whole = "".join(words)
+        for label in labels[:-1]:
+            if len(label) >= _SHORTEST_IN_ADDRESS and label in starts:
+                return True
+            if len(whole) >= _SHORTEST_IN_ADDRESS and label.startswith(whole):
+                return True
+    return False
 
 
 def is_same_name(left: str | None, right: str | None) -> bool:

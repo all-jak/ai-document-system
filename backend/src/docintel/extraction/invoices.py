@@ -7,6 +7,7 @@ say still has to be printed where it says so.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
 from datetime import date
@@ -19,6 +20,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from docintel.domain.dates import order_in
+from docintel.domain.identity import is_in_address
 from docintel.domain.invoice import DocumentType, Lookalike
 from docintel.extraction.ai import Assistant, Picture, Task, in_short, prompt
 from docintel.extraction.answers import InvoiceAnswer, Printed, PrintedItem, PrintedTax
@@ -55,6 +57,8 @@ _SEVERAL = ("tax_rate", "tax")
 """Columns of a line item that may hold more than one value."""
 _MONEY = ("unit_price", "discount", "tax", "amount")
 _RATES = ("discount_rate", "tax_rate")
+_DOMAIN = re.compile(r"(?:@|https?://(?:www\.)?|\bwww\.)((?:[\w-]+\.)+[^\W\d_]{2,})", re.I)
+"""The domain of an e-mail address or a website."""
 
 
 class PartAnswer(BaseModel):
@@ -84,7 +88,8 @@ def read_invoice(
     parts = list(_parts(pages))
     if len(parts) == 1:
         grounder = Grounder(pages)
-        return _look_up(grounder, _ask_about(assistant, grounder, pages, image))
+        raw = _look_up(grounder, _ask_about(assistant, grounder, pages, image))
+        return _check_who_is_who(raw, pages)
     earlier = {tuple(part.pages): part for part in known if part.model == assistant.name}
 
     def read(index: int) -> RawInvoice:
@@ -102,7 +107,27 @@ def read_invoice(
     # All parts are needed. If one can't be read, the others would be asked about in vain.
     for results in at_once(questions, assistant.at_once, ends=lambda _: True):
         found |= {index: raw for index, raw in results if isinstance(raw, RawInvoice)}
-    return _join([found[index] for index in range(len(parts))])
+    return _check_who_is_who(_join([found[index] for index in range(len(parts))]), pages)
+
+
+def _check_who_is_who(raw: RawInvoice, pages: Sequence[Page]) -> RawInvoice:
+    """Doubt both names if the e-mail and web addresses on the pages carry the customer's name
+    and none of them the supplier's: a business prints its own, so they may be swapped."""
+    supplier, customer = raw.supplier_name, raw.customer_name
+    if supplier is None or customer is None:
+        return raw
+    words = (word.text for page in pages for word in page.words)
+    domains = [domain.lower() for word in words for domain in _DOMAIN.findall(word)]
+    theirs = next((domain for domain in domains if is_in_address(customer.text, domain)), None)
+    if theirs is None or any(is_in_address(supplier.text, domain) for domain in domains):
+        return raw
+    doubt = in_short(
+        f"“{theirs}” carries the customer’s name, and no address here carries the supplier’s. "
+        "Check that the two are not the wrong way round."
+    )
+    raw.supplier_name = replace(supplier, doubt=supplier.doubt or doubt)
+    raw.customer_name = replace(customer, doubt=customer.doubt or doubt)
+    return raw
 
 
 def _parts(pages: Sequence[Page]) -> Iterator[list[Page]]:
