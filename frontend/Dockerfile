@@ -4,7 +4,7 @@
 # under /api, unless something in front of this server does that.
 ARG API_URL=http://api:8000
 
-FROM node:24-trixie-slim AS builder
+FROM node:26-trixie-slim AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 RUN npm install --global pnpm@12
@@ -19,7 +19,7 @@ ARG API_URL
 RUN API_URL="$API_URL" pnpm build
 
 
-FROM node:24-trixie-slim
+FROM node:26-trixie-slim
 ARG API_URL
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
