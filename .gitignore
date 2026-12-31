@@ -36,3 +36,8 @@ Thumbs.db
 
 # Cookies of the end-to-end tests
 frontend/e2e/.auth/
+
+# AI tool state and scratch files
+.claude/
+.impeccable/
+.screenshots/
